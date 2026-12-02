@@ -5,8 +5,6 @@ pandas
 numpy
 scikit-learn
 joblib
-pyjwt
-passlib
 python-multipart
 pypdf
 requests

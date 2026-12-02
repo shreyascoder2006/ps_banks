@@ -1,11 +1,9 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './auth/AuthContext';
 import Layout from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { RealtimeProvider } from './lib/realtime';
 import StoryMode from './components/StoryMode';
-import Login from './pages/Login';
 import Overview from './pages/Overview';
 import Pulse from './pages/Pulse';
 import Segments from './pages/Segments';
@@ -20,38 +18,30 @@ import Customer360 from './pages/Customer360';
 import FrontlineAssist from './pages/FrontlineAssist';
 import Outreach from './pages/Outreach';
 
-function Protected({ children }) {
-  const { isAuthenticated } = useAuth();
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <Layout>{children}</Layout>;
-}
-
 export default function App() {
   return (
-    <AuthProvider>
       <ToastProvider>
       <RealtimeProvider>
       <BrowserRouter>
         <StoryMode />
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/" element={<Protected><Overview /></Protected>} />
-          <Route path="/pulse" element={<Protected><Pulse /></Protected>} />
-          <Route path="/customers/:id" element={<Protected><Customer360 /></Protected>} />
-          <Route path="/outreach" element={<Protected><Outreach /></Protected>} />
-          <Route path="/segments" element={<Protected><Segments /></Protected>} />
-          <Route path="/forecast" element={<Protected><Forecast /></Protected>} />
-          <Route path="/trends" element={<Protected><ProductTrends /></Protected>} />
-          <Route path="/sentiment" element={<Protected><MarketSentiment /></Protected>} />
-          <Route path="/complaints" element={<Protected><Complaints /></Protected>} />
-          <Route path="/complaints/insights" element={<Protected><ComplaintInsights /></Protected>} />
-          <Route path="/assistant" element={<Protected><Assistant /></Protected>} />
-          <Route path="/frontline" element={<Protected><FrontlineAssist /></Protected>} />
-          <Route path="/blockchain" element={<Protected><Blockchain /></Protected>} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/" element={<Layout><Overview /></Layout>} />
+          <Route path="/pulse" element={<Layout><Pulse /></Layout>} />
+          <Route path="/customers/:id" element={<Layout><Customer360 /></Layout>} />
+          <Route path="/outreach" element={<Layout><Outreach /></Layout>} />
+          <Route path="/segments" element={<Layout><Segments /></Layout>} />
+          <Route path="/forecast" element={<Layout><Forecast /></Layout>} />
+          <Route path="/trends" element={<Layout><ProductTrends /></Layout>} />
+          <Route path="/sentiment" element={<Layout><MarketSentiment /></Layout>} />
+          <Route path="/complaints" element={<Layout><Complaints /></Layout>} />
+          <Route path="/complaints/insights" element={<Layout><ComplaintInsights /></Layout>} />
+          <Route path="/assistant" element={<Layout><Assistant /></Layout>} />
+          <Route path="/frontline" element={<Layout><FrontlineAssist /></Layout>} />
+          <Route path="/blockchain" element={<Layout><Blockchain /></Layout>} />
         </Routes>
       </BrowserRouter>
       </RealtimeProvider>
       </ToastProvider>
-    </AuthProvider>
   );
 }

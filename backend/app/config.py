@@ -6,9 +6,9 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-insecure-secret-change-me")
-JWT_ALGORITHM = "HS256"
-JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "480"))
+# There is no login: every request is served as this single actor. It is only
+# used to label who performed an action in complaint history / outreach logs.
+DEFAULT_ACTOR = os.getenv("DEFAULT_ACTOR", "agent")
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 

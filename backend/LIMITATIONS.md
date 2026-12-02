@@ -86,5 +86,5 @@ silently fabricating data, this file tags every non-obvious signal as
 - No Prophet/ARIMA/XGBoost model selection (see above).
 - No heatmap or "competitive index" stock-ticker sector breakdown beyond
   the sentiment index above.
-- Demo auth uses two in-memory accounts (`agent`/`admin`), not a real user
-  database — fine for a demo, not for production.
+- There is no authentication or per-user identity (login was removed); all
+  actions are attributed to a single fixed actor. Not suitable for production.
