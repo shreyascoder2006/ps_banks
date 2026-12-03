@@ -17,6 +17,7 @@ const SUGGESTIONS = [
 const VOICE_LANGS = [
   { code: 'en-IN', label: 'English' },
   { code: 'hi-IN', label: 'Hindi' },
+  { code: 'mr-IN', label: 'Marathi' },
 ];
 
 export default function Assistant() {
@@ -46,9 +47,9 @@ export default function Assistant() {
     setBusy(true);
     setFailed(false);
     try {
-      const res = await client.post('/assistant/query', { query: q, history: messages });
+      const res = await client.post('/assistant/query', { query: q, history: messages, lang: voiceLang });
       setMessages([...history, { role: 'assistant', content: res.data.answer, meta: res.data }]);
-      if (spoken && voiceReply) speak(res.data.answer, guessLang(res.data.answer, voiceLang));
+      if (spoken && voiceReply) speak(res.data.answer, res.data.lang || guessLang(res.data.answer, voiceLang));
     } catch {
       setMessages(messages);
       setInput(q);
@@ -107,7 +108,7 @@ export default function Assistant() {
                     <span className="badge bg-white/[0.06] text-gray-400">{Math.round(m.meta.confidence * 100)}% intent match</span>
                     <SourceTag source={m.meta.source} />
                     {canSpeak() && (
-                      <button type="button" onClick={() => speak(m.content, guessLang(m.content, voiceLang))} className="ml-auto text-gray-500 hover:text-accent" aria-label="Read answer aloud">
+                      <button type="button" onClick={() => speak(m.content, m.meta?.lang || guessLang(m.content, voiceLang))} className="ml-auto text-gray-500 hover:text-accent" aria-label="Read answer aloud">
                         <Volume2 size={13} />
                       </button>
                     )}

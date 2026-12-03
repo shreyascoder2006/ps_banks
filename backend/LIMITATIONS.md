@@ -108,10 +108,15 @@ silently fabricating data, this file tags every non-obvious signal as
   question is matched by keyword to the built-in branch procedures (KYC, account
   opening, loans, lost card, unauthorized transaction). With an LLM key the answer
   is written from that procedure plus the RBI documents and translated into the
-  customer's language; without one, a matching procedure's steps are shown as-is
-  (tagged "Branch procedure", not translated) and any other question gets a
-  "no answer" note instead of an invented reply. Answers are suggestions for staff
-  and are not added to the bilingual summary.
+  customer's language; without one (or when the AI call fails), the procedure is
+  answered from customer-facing versions written out in English, Hindi and
+  Marathi (`app/services/customer_guides.py`, same steps and numbers as the staff
+  guides, tagged "Branch procedure"). Other languages need the key to be
+  translated, and any other question gets a "no answer" note instead of an
+  invented reply. Policy Help answers the same procedure questions offline, in the
+  language they were asked in. Answers are suggestions for staff and are not added
+  to the bilingual summary. Browsers rarely ship a Marathi voice, so Marathi is
+  read aloud with a Hindi voice (same script) when no Marathi voice is installed.
 - Explainability bars are single-feature perturbation through the trained
   model, explicitly not SHAP values.
 

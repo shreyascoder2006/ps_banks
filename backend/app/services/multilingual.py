@@ -18,6 +18,7 @@ import re
 from functools import lru_cache
 from typing import Optional
 
+from .customer_guides import customer_guide
 from .llm import complete
 
 LANGUAGES = {
@@ -108,28 +109,41 @@ PROCESS_GUIDES = {
 }
 
 
-# Words that tie a customer's question to one of the guides above. English terms
-# match as whole words; Indian-script terms match as substrings (their vowel
-# signs break regex word boundaries). Several matching guides: most hits wins,
-# ties go to the more urgent one (GUIDE_PRIORITY order).
+# Words that tie a customer's question to one of the guides above, in English,
+# Hindi and Marathi (including the English loanwords speech recognition writes in
+# Devanagari). English terms match as whole words; Indian-script terms match as
+# substrings (their vowel signs break regex word boundaries). Several matching
+# guides: most hits wins, ties go to the more urgent one (GUIDE_PRIORITY order).
 GUIDE_KEYWORDS = {
     "unauthorized_txn": [
         "unauthorized", "unauthorised", "fraud", "fraudulent", "scam", "didn't make", "did not make",
-        "not done by me", "deducted without", "money was deducted", "धोखाधड़ी", "फ्रॉड", "फ़्रॉड",
+        "not done by me", "deducted without", "money was deducted",
+        "धोखाधड़ी", "धोखा", "फ्रॉड", "फ़्रॉड", "अनधिकृत", "पैसे कट", "बिना बताए",  # Hindi
+        "फसवणूक", "पैसे कापले", "पैसे गेले",  # Marathi
     ],
     "card_block": [
         "lost card", "lost my card", "card lost", "card is lost", "stolen", "block my card", "block card",
-        "block the card", "card block", "कार्ड खो", "कार्ड चोरी", "कार्ड ब्लॉक",
+        "block the card", "card block",
+        "कार्ड खो", "कार्ड चोरी", "कार्ड ब्लॉक", "कार्ड गुम",  # Hindi
+        "कार्ड हरव", "कार्ड चोरीला",  # Marathi
     ],
     "kyc_update": [
         "kyc", "re-kyc", "rekyc", "know your customer", "update aadhaar", "update my aadhaar", "update pan",
-        "change address", "change my address", "address change", "केवाईसी", "के.वाई.सी", "पता बदल",
+        "change address", "change my address", "address change",
+        "केवाईसी", "के.वाई.सी", "के वाई सी", "केवाइसी", "पता बदल", "आधार अपडेट", "पैन अपडेट",  # Hindi
+        "केवायसी", "के वाय सी", "पत्ता बदल", "पॅन अपडेट",  # Marathi
     ],
     "account_opening": [
         "open an account", "open a account", "open account", "open a savings", "opening an account", "new account",
-        "savings account", "account opening", "खाता खोल", "नया खाता", "बचत खाता",
+        "savings account", "account opening",
+        "खाता खोल", "नया खाता", "बचत खाता", "अकाउंट खोल", "सेविंग अकाउंट", "सेविंग्स अकाउंट",  # Hindi
+        "खाते उघड", "खातं उघड", "नवीन खाते", "बचत खाते", "अकाउंट उघड", "सेव्हिंग",  # Marathi
     ],
-    "loan_enquiry": ["loan", "loans", "emi", "home loan", "personal loan", "लोन", "ऋण", "कर्ज"],
+    "loan_enquiry": [
+        "loan", "loans", "emi", "home loan", "personal loan",
+        "लोन", "ऋण", "कर्ज", "क़र्ज़", "ईएमआई", "किस्त",  # Hindi
+        "गृहकर्ज", "हप्ता", "हप्ते",  # Marathi
+    ],
 }
 GUIDE_PRIORITY = ["unauthorized_txn", "card_block", "kyc_update", "account_opening", "loan_enquiry"]
 
@@ -189,6 +203,7 @@ def translate(text: str, source_lang: str, target_lang: str, speaker: str = "cus
 @lru_cache(maxsize=64)
 def guide(guide_id: str, lang: str) -> dict:
     g = PROCESS_GUIDES[guide_id]
+    authored = customer_guide(guide_id, lang) if not lang.startswith("en") else None
     if lang.startswith("en"):
         return {"id": guide_id, "title": g["title"], "steps": g["steps"], "lang": lang, "source": "authored"}
     system = (
@@ -209,6 +224,9 @@ def guide(guide_id: str, lang: str) -> dict:
         except Exception:
             pass
         tag = "fallback-parse-error"
+    if authored:
+        # No (working) LLM: the version written out in this language for the customer.
+        return {"id": guide_id, "title": authored[0], "steps": authored[1], "lang": lang, "source": "authored"}
     return {"id": guide_id, "title": g["title"], "steps": g["steps"], "lang": lang, "source": tag}
 
 

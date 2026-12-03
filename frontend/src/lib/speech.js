@@ -1019,19 +1019,32 @@ function chunkForSpeech(text, max = 220) {
   return out.filter(Boolean);
 }
 
+// Languages that browsers rarely have a voice for, and the voice that reads the same
+// script best (Chrome and Windows ship Hindi voices but no Marathi one).
+const VOICE_FALLBACK = { mr: 'hi', ne: 'hi', kok: 'hi', mai: 'hi', sa: 'hi' };
+
+/** The installed voice for a language, or the closest one that can read its script. */
+export function pickVoice(voices, lang) {
+  const forLang = (code) => {
+    const base = code.split('-')[0];
+    return voices.find((v) => v.lang === code) || voices.find((v) => v.lang?.replace('_', '-').startsWith(base));
+  };
+  const alt = VOICE_FALLBACK[lang.split('-')[0]];
+  return forLang(lang) || (alt ? forLang(`${alt}-IN`) : undefined);
+}
+
 /** Speak text in a language. Resolves when finished (or immediately if TTS is unavailable). */
 export async function speak(text, lang = 'en-IN', { rate = 0.95 } = {}) {
   if (!canSpeak() || !text?.trim()) return;
   const clean = text.replace(/\*\*|`|#+\s/g, '');
   window.speechSynthesis.cancel();
   const voices = await loadVoices();
-  const base = lang.split('-')[0];
-  const voice = voices.find((v) => v.lang === lang) || voices.find((v) => v.lang?.replace('_', '-').startsWith(base));
+  const voice = pickVoice(voices, lang);
   const parts = chunkForSpeech(clean);
   await new Promise((resolve) => {
     parts.forEach((part, i) => {
       const u = new SpeechSynthesisUtterance(part);
-      u.lang = lang;
+      u.lang = voice?.lang || lang;
       if (voice) u.voice = voice;
       u.rate = rate;
       if (i === parts.length - 1) { u.onend = resolve; u.onerror = resolve; }

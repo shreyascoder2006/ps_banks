@@ -15,6 +15,7 @@ from pypdf import PdfReader
 
 from ..config import DOCS_DIR
 from .llm import complete, provider
+from .customer_guides import customer_guide_text, detect_lang
 from .multilingual import LANGUAGES, PROCESS_GUIDES, match_guide, translate
 
 DOC_FILES = [
@@ -69,9 +70,45 @@ def detect_intent(query: str) -> Tuple[str, float]:
     return best[0], min(best[1], 1.0)
 
 
-def answer_query(query: str, history: Optional[list] = None) -> Dict[str, Any]:
+_NO_KEY_ANSWER = {
+    "en": (
+        "AI assistant is not configured (no LLM key set on the server), so I can only answer questions about the "
+        "built-in branch procedures: KYC, account opening, loans, lost cards and unauthorized transactions. "
+        "For unauthorized transactions, RBI's zero-liability circular applies; for complaints, the mandated "
+        "resolution window is 30 days. Set GROQ_API_KEY or GEMINI_API_KEY in backend/.env."
+    ),
+    "hi": (
+        "इस प्रश्न का उत्तर अभी नहीं दिया जा सकता: सर्वर पर एआई कुंजी सेट नहीं है। केवाईसी, खाता खोलना, ऋण, "
+        "खोया कार्ड या अनधिकृत लेन-देन के बारे में पूछें। (backend/.env में GROQ_API_KEY या GEMINI_API_KEY सेट करें।)"
+    ),
+    "mr": (
+        "या प्रश्नाचे उत्तर आत्ता देता येत नाही: सर्व्हरवर एआय की सेट केलेली नाही. केवायसी, खाते उघडणे, कर्ज, "
+        "हरवलेले कार्ड किंवा अनधिकृत व्यवहार याबद्दल विचारा. (backend/.env मध्ये GROQ_API_KEY किंवा GEMINI_API_KEY सेट करा.)"
+    ),
+}
+_LLM_ERROR_ANSWER = {
+    "en": "The AI service didn't return an answer just now. Try again in a moment.",
+    "hi": "एआई सेवा से अभी उत्तर नहीं मिला। थोड़ी देर बाद फिर से पूछें।",
+    "mr": "एआय सेवेकडून आत्ता उत्तर मिळाले नाही. थोड्या वेळाने पुन्हा विचारा.",
+}
+
+
+def _procedure_answer(guide_id: str, lang: str) -> Dict[str, Any]:
+    """A built-in branch procedure as the answer, in the asked language when written out in it."""
+    text = _guide_answer(guide_id) if lang.startswith("en") else customer_guide_text(guide_id, lang)
+    return {
+        "answer": text or _guide_answer(guide_id),
+        "intent": "procedure", "confidence": 1.0, "lang": lang if text else "en-IN",
+        "sources": [f"Branch procedure: {PROCESS_GUIDES[guide_id]['title']}"], "source": "authored-guide",
+    }
+
+
+def answer_query(query: str, history: Optional[list] = None, lang: Optional[str] = None) -> Dict[str, Any]:
+    """`lang` is a hint (the voice language picked in the UI); the question's script decides first."""
     intent, confidence = detect_intent(query)
     docs = load_policy_text()
+    asked_lang = detect_lang(query, lang)
+    guide_id = match_guide(query)
 
     if intent == "policy" or provider() is None:
         hist = [
@@ -82,12 +119,12 @@ def answer_query(query: str, history: Optional[list] = None) -> Dict[str, Any]:
         answer, tag = complete(POLICY_SYSTEM, query, max_tokens=700, history=hist)
         if answer:
             return {"answer": answer, "intent": intent, "confidence": confidence, "sources": docs["sources"], "source": tag}
+        # No (working) LLM: built-in procedures are still answered, in the asked language.
+        if guide_id:
+            return _procedure_answer(guide_id, asked_lang)
+        messages = _NO_KEY_ANSWER if tag == "fallback-no-llm-key" else _LLM_ERROR_ANSWER
         return {
-            "answer": (
-                "AI assistant is not configured (no LLM key set on the server), so I can't generate a "
-                "grounded answer right now. For unauthorized transactions, RBI's zero-liability circular applies; "
-                "for complaints, the mandated resolution window is 30 days. Set GROQ_API_KEY or GEMINI_API_KEY in backend/.env."
-            ),
+            "answer": messages.get(asked_lang.split("-")[0], messages["en"]),
             "intent": intent, "confidence": confidence, "sources": docs["sources"], "source": tag,
         }
 
@@ -162,7 +199,10 @@ def answer_customer(question: str, translated: Optional[str], customer_lang: str
             answer, citation = _split_citation(out)
 
     if answer is None and guide_id:
-        answer, citation, tag = _guide_answer(guide_id), PROCESS_GUIDES[guide_id]["title"], "authored-guide"
+        # No (working) LLM: the procedure as written out for the customer, in the staff
+        # language when it is written in it (else English).
+        answer = customer_guide_text(guide_id, staff_lang) or customer_guide_text(guide_id, "en")
+        citation, tag = PROCESS_GUIDES[guide_id]["title"], "authored-guide"
     if answer is None:
         note = (
             "No answer: this question isn't covered by the built-in branch procedures (KYC, account opening, "
@@ -175,13 +215,25 @@ def answer_customer(question: str, translated: Optional[str], customer_lang: str
                 "source": tag, "translationSource": None, "note": note}
 
     answer_customer_text, translation_source = answer, "same-language"
+    authored_for_customer = customer_guide_text(guide_id, customer_lang) if guide_id else None
     if customer_lang != staff_lang:
-        tr = translate(answer, staff_lang, customer_lang, speaker="staff")
-        translation_source = tr["source"]
-        if tr["source"].startswith("fallback"):
-            answer_customer_text = None
-            note = f"Not translated into {LANGUAGES.get(customer_lang, customer_lang)}: translation needs an AI key (GROQ_API_KEY or GEMINI_API_KEY in backend/.env)."
+        if tag == "authored-guide" and authored_for_customer:
+            answer_customer_text, translation_source = authored_for_customer, "authored"
         else:
-            answer_customer_text = tr["translation"]
+            tr = translate(answer, staff_lang, customer_lang, speaker="staff")
+            translation_source = tr["source"]
+            if not tr["source"].startswith("fallback"):
+                answer_customer_text = tr["translation"]
+            elif authored_for_customer:
+                # The AI translation failed: the same procedure, written out in the customer's language.
+                answer_customer_text, translation_source = authored_for_customer, "authored"
+            else:
+                answer_customer_text = None
+                language = LANGUAGES.get(customer_lang, customer_lang)
+                note = (
+                    f"Not translated into {language}: translation needs an AI key (GROQ_API_KEY or GEMINI_API_KEY in backend/.env)."
+                    if tr["source"] == "fallback-no-llm-key" else
+                    f"Not translated into {language}: the AI service returned an error. Try again."
+                )
     return {"answer": answer, "answerCustomer": answer_customer_text, "citation": citation, "guide": guide_info,
             "source": tag, "translationSource": translation_source, "note": note}

@@ -18,6 +18,7 @@ class Turn(BaseModel):
 class QueryRequest(BaseModel):
     query: str
     history: list[Turn] | None = None
+    lang: Optional[str] = None  # language the question was asked in (hint; the script decides first)
 
 
 class TranslateRequest(BaseModel):
@@ -51,7 +52,7 @@ class SummaryRequest(BaseModel):
 @router.post("/query")
 def query(body: QueryRequest):
     history = [t.model_dump() for t in body.history] if body.history else None
-    return answer_query(body.query, history)
+    return answer_query(body.query, history, body.lang)
 
 
 @router.post("/answer")
