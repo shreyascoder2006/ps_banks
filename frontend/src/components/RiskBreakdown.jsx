@@ -1,4 +1,5 @@
 import React from 'react';
+import RunCampaignButton from './RunCampaign';
 
 const LEVELS = [
   { key: 'critical', label: 'Critical', fill: 'bg-risk-critical' },
@@ -7,7 +8,7 @@ const LEVELS = [
   { key: 'low', label: 'Low', fill: 'bg-risk-low' },
 ];
 
-export default function RiskBreakdown({ counts, total }) {
+export default function RiskBreakdown({ counts, total, campaign = false }) {
   return (
     <dl className="grid gap-4">
       {LEVELS.map(({ key, label, fill }) => {
@@ -17,8 +18,15 @@ export default function RiskBreakdown({ counts, total }) {
           <div key={key}>
             <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
               <dt className="font-medium">{label}</dt>
-              <dd className="text-gray-300 tabular-nums">
-                {count.toLocaleString('en-IN')} <span className="ml-1 text-xs text-gray-500">({share.toFixed(1)}%)</span>
+              <dd className="flex items-center gap-3 text-gray-300">
+                <span className="tabular-nums">
+                  {count.toLocaleString('en-IN')} <span className="ml-1 text-xs text-gray-500">({share.toFixed(1)}%)</span>
+                </span>
+                {campaign && count > 0 && (
+                  <RunCampaignButton variant="link" audience={{ riskLevels: [key] }} label={`${label} risk customers`}>
+                    Run campaign
+                  </RunCampaignButton>
+                )}
               </dd>
             </div>
             <div className="h-1.5 overflow-hidden rounded-sm bg-white/10" aria-hidden="true">

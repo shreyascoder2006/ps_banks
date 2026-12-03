@@ -82,6 +82,13 @@ silently fabricating data, this file tags every non-obvious signal as
 - Explainability bars are single-feature perturbation through the trained
   model, explicitly not SHAP values.
 
+- Run campaign / Email Sequencing: the customer dataset contains no e-mail
+  addresses. Unless `backend/data/customer_emails.csv` (or an `Email` column in
+  `churn_data.csv`) is supplied, audiences are exported with placeholder
+  addresses `customer-<id>@ps-banks.invalid` (reserved TLD, cannot receive mail);
+  the API reports this as `emailSource: "placeholder"` and the UI warns before
+  launching. No campaign can reach a real customer until real addresses exist.
+
 ## Known simplifications vs. the two original projects
 - No Prophet/ARIMA/XGBoost model selection (see above).
 - No heatmap or "competitive index" stock-ticker sector breakdown beyond

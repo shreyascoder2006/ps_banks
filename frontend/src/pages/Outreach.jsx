@@ -7,6 +7,7 @@ import { client } from '../api/client';
 import { Spinner } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
+import RunCampaignButton from '../components/RunCampaign';
 import StatCard from '../components/StatCard';
 import { useToast } from '../components/Toast';
 import { baseGridOptions, chartColors } from '../lib/chartTheme';
@@ -127,6 +128,9 @@ export default function Outreach() {
               {Object.entries(eff.by_segment).map(([seg, v]) => (
                 <div key={seg} className="flex items-center justify-between text-sm">
                   <span className="text-gray-300 capitalize">{seg.replace('_', ' ')}</span>
+                  <RunCampaignButton variant="link" audience={{ wealthSegment: seg }} label={`${seg.replace('_', ' ')} customers`} className="ml-auto mr-3">
+                    Run campaign
+                  </RunCampaignButton>
                   <span className="text-white tabular-nums">{v.retention_rate != null ? `${(v.retention_rate * 100).toFixed(0)}%` : '—'} <span className="text-gray-500 text-xs">/ {v.sent}</span></span>
                 </div>
               ))}

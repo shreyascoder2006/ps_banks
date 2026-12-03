@@ -7,6 +7,7 @@ import BranchMap from '../components/BranchMap';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
 import RiskBreakdown from '../components/RiskBreakdown';
+import RunCampaignButton from '../components/RunCampaign';
 import StatCard from '../components/StatCard';
 import { useInterval } from '../lib/hooks';
 import { useEvent } from '../lib/realtime';
@@ -98,7 +99,18 @@ export default function Overview() {
       </div>
 
       <div className="overview-grid">
-        <Card title="Customers to review" noPad action={<Link className="text-link inline-flex items-center gap-1.5 text-sm" to="/pulse">View customers <ArrowRight size={14} aria-hidden="true" /></Link>}>
+        <Card
+          title="Customers to review"
+          noPad
+          action={
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+              <RunCampaignButton audience={{ riskLevels: ['critical'] }} label="All critical-risk customers">
+                Run campaign{stats ? ` · all ${wholeNumber.format(stats.byRiskLevel.critical)} critical` : ''}
+              </RunCampaignButton>
+              <Link className="text-link inline-flex items-center gap-1.5 text-sm" to="/pulse">View customers <ArrowRight size={14} aria-hidden="true" /></Link>
+            </div>
+          }
+        >
           {customers.error && <SectionMessage error />}
           {stats?.watchlist.length > 0 ? (
             <>
@@ -136,7 +148,7 @@ export default function Overview() {
         </Card>
 
         <Card title="Risk distribution">
-          {stats ? <RiskBreakdown counts={stats.byRiskLevel} total={stats.total} /> : <p className="text-sm text-gray-400" role="status">{customers.error ? 'Risk distribution unavailable.' : 'Loading risk distribution…'}</p>}
+          {stats ? <RiskBreakdown counts={stats.byRiskLevel} total={stats.total} campaign /> : <p className="text-sm text-gray-400" role="status">{customers.error ? 'Risk distribution unavailable.' : 'Loading risk distribution…'}</p>}
           {stats && <Link className="text-link mt-5 inline-flex items-center gap-1.5 text-sm" to="/pulse?view=analytics">Retention Analytics <ArrowRight size={14} aria-hidden="true" /></Link>}
         </Card>
       </div>

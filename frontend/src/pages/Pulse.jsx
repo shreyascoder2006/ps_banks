@@ -8,6 +8,7 @@ import Modal from '../components/Modal';
 import OutreachPanel from '../components/OutreachPanel';
 import PageHeader from '../components/PageHeader';
 import RiskBreakdown from '../components/RiskBreakdown';
+import RunCampaignButton from '../components/RunCampaign';
 import StatCard from '../components/StatCard';
 import { useDebounce } from '../lib/hooks';
 import { useEvent } from '../lib/realtime';
@@ -104,7 +105,7 @@ function RetentionAnalytics() {
       )}
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Risk distribution">
-          {stats ? <RiskBreakdown counts={stats.byRiskLevel} total={stats.total} /> : <p className="text-sm text-gray-400" role="status">{results.customers?.error ? 'Risk distribution unavailable.' : 'Loading risk distribution…'}</p>}
+          {stats ? <RiskBreakdown counts={stats.byRiskLevel} total={stats.total} campaign /> : <p className="text-sm text-gray-400" role="status">{results.customers?.error ? 'Risk distribution unavailable.' : 'Loading risk distribution…'}</p>}
         </Card>
         <Card title="Follow-up outcomes" action={<Link to="/outreach" className="text-link text-sm">View follow-ups</Link>}>
           {outcomes ? (
@@ -256,6 +257,11 @@ function CustomerList({ branch, onBranchChange }) {
               {RISK_FILTERS.map((level) => <option key={level} value={level}>{level ? level[0].toUpperCase() + level.slice(1) : 'All levels'}</option>)}
             </select>
           </label>
+          <div className="flex-initial sm:ml-auto">
+            <RunCampaignButton audience={{ riskLevels: risk ? [risk] : [], branch, q: search }}>
+              Run campaign{total ? ` · ${total.toLocaleString('en-IN')}` : ''}
+            </RunCampaignButton>
+          </div>
         </div>
         {error && (
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm text-gray-300 sm:px-5" role="status">

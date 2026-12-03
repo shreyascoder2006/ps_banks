@@ -41,6 +41,9 @@ ps_banks/
               RFM segmentation, forecast, product trends, market sentiment,
               complaints, policy+CRM assistant, demo blockchain audit trail
   frontend/   React + Vite + Tailwind console, Chart.js visualizations
+  email_seq/  Email Sequencing module (Express + MongoDB + Redis/BullMQ backend,
+              React frontend) - vendored from shreyascoder2006/Email_Seq; the
+              console's "Run campaign" buttons hand customer groups to it
 ```
 
 ## Running locally
@@ -85,6 +88,71 @@ python blockchain/deploy.py
 Without Ganache configured, the audit-trail endpoints respond with
 `status: "not_configured"` rather than pretending to write to chain.
 
+## Email Sequencing module ("Run campaign")
+
+Anywhere the console shows a group of customers - a segment, a risk tier, a
+filtered Pulse list, a wealth tier - there is a **Run campaign** button. It
+shows the exact size of the group, a sample and whether the e-mail addresses
+are real, then sends the group to the Email Sequencing module as an Import
+List and redirects the browser there. The module opens on **Sequences** with the
+audience ready: "Create campaign" opens the new-sequence form, and on the
+Recipients step one click ("Enroll N customers") enrolls the whole group.
+
+| Where | Group sent |
+|---|---|
+| Segments - "highest-risk members" | the selected RFM segment (e.g. At-Risk) |
+| Segments - Campaign estimate | the selected segment's critical/high-risk customers |
+| Overview - Customers to review | every critical-risk customer (not just the 5 shown) |
+| Overview - Risk distribution | one button per risk tier |
+| Pulse (list and Retention Analytics) | whatever the risk-level / branch / search filters match, or one risk tier |
+| Outreach - Retention by segment | the wealth tier of that row (retail / mass affluent / HNI) |
+
+Merge tags available in the sequence editor for these contacts:
+`{{last_name}} {{customer_id}} {{account_no}} {{branch}} {{segment}}
+{{offer_type}} {{offer_message}} {{loyalty_tokens}} {{source_audience}}`.
+Churn score/level, balances and the recommended action are deliberately **not**
+exported - nothing the customer should not see in an e-mail leaves the console.
+
+### Running it
+
+The module is a separate app with its own services. It needs **MongoDB** and
+**Redis**, plus your SMTP credentials to actually send.
+
+```bash
+# 1. MongoDB + Redis (any way you like), e.g.
+docker run -d -p 27017:27017 mongo
+docker run -d -p 6379:6379 redis
+
+# 2. the module's API (port 5000) and UI (port 5174)
+cd email_seq
+npm install
+cp backend/.env.example backend/.env     # set JWT_SECRET, ENCRYPTION_KEY, SMTP_* ...
+cp frontend/.env.example frontend/.env
+npm run dev:backend                      # terminal A
+npm run dev:frontend                     # terminal B
+
+# 3. ps_banks as usual (ports 8000 and 5173)
+```
+
+| Service | Port | Env |
+|---|---|---|
+| ps_banks API | 8000 | `backend/.env` |
+| ps_banks UI | 5173 | `frontend/.env` |
+| Email Sequencing API | 5000 | `email_seq/backend/.env` |
+| Email Sequencing UI | 5174 | `email_seq/frontend/.env` |
+
+The ps_banks backend finds the module through `SEQ_API_URL` / `SEQ_APP_URL`
+(see `backend/.env.example`). If the module is down, the Run-campaign dialog says
+so and disables the button instead of failing silently.
+
+**E-mail addresses.** The customer dataset has no e-mail column. To send real
+mail, provide `backend/data/customer_emails.csv` (`CustomerId,Email`) or add an
+`Email` column to `churn_data.csv`. Without either, customers get placeholder
+addresses `customer-<id>@ps-banks.invalid` (a reserved, undeliverable domain), the
+dialog warns about it, and nothing can be delivered. See
+[`email_seq/PS_BANKS_INTEGRATION.md`](email_seq/PS_BANKS_INTEGRATION.md) for what
+was changed in the vendored module.
+
 ## Security notes
 
 - **There is no authentication.** Every API endpoint and the `/ws/events`
@@ -96,6 +164,10 @@ Without Ganache configured, the audit-trail endpoints respond with
 - Actions that used to be attributed to the logged-in user (complaint
   status changes, outreach triggers, regulatory exports) are now recorded
   against a single fixed actor, `DEFAULT_ACTOR` (default `agent`).
+- `POST /campaigns/launch` signs in to the Email Sequencing module on the
+  caller's behalf and returns a session for it. The module's login is itself a
+  development mock (any credentials are accepted), so treat both services as
+  localhost-only until real authentication is added to them.
 - `GROQ_API_KEY` / `GEMINI_API_KEY` are read only by the backend process;
   the frontend never sees them.
 - CORS is restricted to `CORS_ORIGINS` in `backend/.env` (defaults to the
