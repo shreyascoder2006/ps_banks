@@ -9,12 +9,18 @@
  *
  * startVoiceCapture() therefore runs three things on the same microphone:
  *   1. getUserMedia: permission/device problems surface at once with a specific code;
- *   2. an AudioContext level meter: drives the live meter, tells "mic is sending
- *      silence" apart from "nobody spoke", and auto-stops after the speaker pauses;
+ *   2. an AudioContext level meter: drives the live meter, auto-stops after the
+ *      speaker pauses, and spots a microphone that delivers no audio at all;
  *   3. SpeechRecognition (continuous, interim results) AND a MediaRecorder recording.
- * If the recogniser produced words they are used directly. If it came back empty
- * or failed while speech was clearly heard, the recording is transcribed by the
- * server (POST /assistant/transcribe: Groq / Gemini / offline Whisper).
+ * If the recogniser produced words they are used directly. If it came back empty,
+ * the recording is transcribed by the server (POST /assistant/transcribe:
+ * Groq / Gemini / offline Whisper).
+ *
+ * A microphone that delivers pure digital silence (muted, blocked for desktop apps,
+ * a virtual/disconnected default device, or held by the browser's own speech
+ * service) is recovered from automatically: the recogniser is released, and if that
+ * doesn't bring sound back the other microphones are tried and the first one that
+ * delivers sound is used (and remembered).
  *
  * The result promise resolves { text, source } with non-empty text, or { cancelled: true }.
  * It never resolves an empty string: every failure rejects with a VoiceError whose
@@ -24,18 +30,43 @@ import { client } from '../api/client';
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
-// Levels are RMS of float PCM (full scale 1.0). With the browser's auto gain on,
-// normal speech sits around 0.03-0.3 and a quiet room around 0.001-0.01.
-const SILENT_PEAK_RMS = 0.0025; // the loudest frame stayed below this: the mic is sending silence
-const MIN_SPEECH_RMS = 0.012; // floor for the adaptive speech threshold
+// Levels are RMS of float PCM (full scale 1.0). Capture is raw (no noise suppression),
+// so a working microphone always shows some noise; a dead one delivers exact zeros.
+const DEAD_SAMPLE = 1e-5; // a frame whose loudest sample stays below this is digital silence
+const DEAD_AFTER_MS = 2500; // input that is digitally silent this long is treated as a dead microphone
+const QUIET_PEAK_RMS = 0.01; // loudest frame below this: the microphone level is very low
+const MIN_SPEECH_RMS = 0.004; // floor for the adaptive speech threshold
 const MIN_VOICED_MS = 200; // this much speech-level audio counts as "the user spoke"
 const END_SILENCE_MS = 1600; // auto-stop after the speaker pauses this long
 const NO_SPEECH_MS = 9000; // give up if nothing is said for this long
 const MAX_CAPTURE_MS = 45000; // one turn is never longer than this
+const EARLY_STOP_MS = 2500; // a manual stop this soon with nothing heard is "stopped early"
+const PROBE_MS = 800; // how long each alternative microphone is listened to
 const FRAME_MS = 50;
 const RECORDER_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/wav'];
 // Recogniser errors after which it will not work again in this capture.
 const FATAL_RECOGNITION_ERRORS = new Set(['network', 'not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture', 'bad-grammar']);
+
+// Per-browser preferences (localStorage; harmless if unavailable).
+const PREF_DEVICE = 'aurus.voice.deviceId';
+const PREF_DEVICE_MANUAL = 'aurus.voice.deviceManual';
+const PREF_RECOGNIZER = 'aurus.voice.recognizer';
+const readPref = (key) => { try { return window.localStorage.getItem(key) || ''; } catch { return ''; } };
+const writePref = (key, value) => {
+  try {
+    if (value) window.localStorage.setItem(key, value);
+    else window.localStorage.removeItem(key);
+  } catch { /* storage blocked: preference just isn't remembered */ }
+};
+
+export const getPreferredMic = () => readPref(PREF_DEVICE);
+/** Remember a microphone ('' = system default). `manual` marks a choice the user made themselves. */
+export function setPreferredMic(deviceId, { manual = false } = {}) {
+  writePref(PREF_DEVICE, deviceId);
+  writePref(PREF_DEVICE_MANUAL, deviceId && manual ? '1' : '');
+}
+
+const isEmbeddedBrowser = () => typeof navigator !== 'undefined' && /Electron\//.test(navigator.userAgent);
 
 export const VOICE_MESSAGES = {
   unsupported: "Voice input isn't supported in this browser. Use Chrome or Edge, or type instead.",
@@ -43,7 +74,8 @@ export const VOICE_MESSAGES = {
   'not-allowed': 'Microphone access is blocked. Allow it from the icon at the left of the address bar, then try again.',
   'no-microphone': 'No microphone was found. Connect one, or choose an input device in your system sound settings.',
   'audio-capture': "The microphone couldn't be started. Another app (Zoom, Teams, a recorder) may be using it. Close it and try again.",
-  'mic-silent': 'Your microphone is sending silence. It is probably muted, or the wrong input device is selected in your system sound settings.',
+  'mic-silent': 'Your microphone is delivering no sound at all.',
+  'mic-quiet': 'Your microphone is picking up very little sound, and no words could be made out. Speak closer to it, or raise its input volume in your system sound settings.',
   'no-speech': 'No speech was heard. Speak after the mic turns red, a little closer to the microphone.',
   'stopped-early': 'Stopped before any speech was heard.',
   'no-words': 'Speech was heard, but no words could be made out. Try again a little more slowly.',
@@ -55,6 +87,8 @@ export const VOICE_MESSAGES = {
 
 // Problems the user caused on purpose or can shrug off: shown as info, not as errors.
 const INFO_CODES = new Set(['stopped-early', 'aborted']);
+// Problems where choosing another microphone may help.
+export const DEVICE_ERROR_CODES = new Set(['mic-silent', 'mic-quiet', 'no-microphone', 'audio-capture', 'no-speech']);
 
 export class VoiceError extends Error {
   constructor(code, message, detail) {
@@ -74,6 +108,29 @@ export const toVoiceError = (err) => {
   return new VoiceError('voice-failed', `Voice input stopped unexpectedly (${why.slice(0, 120)}). Try again, or type instead.`, why);
 };
 
+const dbfs = (rms) => (rms > 0 ? `${Math.round(20 * Math.log10(rms))} dBFS` : 'no signal');
+
+/** One line describing what the capture saw, for the error panel and bug reports. */
+export function describeDiagnostics(diag) {
+  if (!diag || typeof diag !== 'object' || !('events' in diag)) return '';
+  const parts = [`Mic: ${diag.device || 'default'}`];
+  if (diag.switchedFrom) parts.push(`switched from ${diag.switchedFrom}`);
+  if (diag.levelMonitor) parts.push(`loudest ${dbfs(diag.peakRms)}`);
+  parts.push(`speech service: ${diag.recognizerUsed ? (diag.recognitionError || diag.recognizerEvents.join('/') || 'no events') : 'not used'}`);
+  if (diag.recognizerConflict) parts.push('it was holding the mic');
+  if (diag.embedded) parts.push('embedded browser');
+  return parts.join(' · ');
+}
+
+function micSilentMessage(diag) {
+  const name = diag?.device ? `“${diag.device}”` : 'Your microphone';
+  const tried = diag?.probed?.length ? ` The other microphones (${diag.probed.join(', ')}) were silent too.` : '';
+  if (diag?.embedded) {
+    return `${name} is delivering no sound. This page is open in an embedded (Electron/IDE) browser, which often gets no microphone audio: open http://localhost:5173 in Chrome or Edge.${tried}`;
+  }
+  return `${name} is delivering no sound at all.${tried} Check that it isn't muted, that Windows Settings › Privacy & security › Microphone lets desktop apps use it, and pick the microphone you speak into below.`;
+}
+
 export function voiceSupport() {
   if (typeof window === 'undefined') return { available: false };
   const microphone = !!navigator.mediaDevices?.getUserMedia;
@@ -86,6 +143,19 @@ export function voiceSupport() {
     // Speech can be captured if the browser recogniser exists, or if we can record for the server.
     available: !!Recognition || (microphone && recorder),
   };
+}
+
+/** Audio inputs. Labels are only filled in once microphone permission has been granted. */
+export async function listMicrophones() {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return [];
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    return all
+      .filter((d) => d.kind === 'audioinput' && d.deviceId)
+      .map((d, i) => ({ deviceId: d.deviceId, groupId: d.groupId, label: d.label || `Microphone ${i + 1}` }));
+  } catch {
+    return [];
+  }
 }
 
 function pickRecorderType() {
@@ -109,7 +179,94 @@ function micErrorCode(err) {
   }
 }
 
+// Raw capture: browser noise suppression can squash a quiet voice and hides whether
+// the microphone works at all. Auto gain stays on so quiet microphones are lifted.
+const audioConstraints = (deviceId) => ({
+  ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: true,
+});
+
+async function openMicrophone(deviceId) {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(deviceId) });
+  } catch (err) {
+    if (deviceId && (err?.name === 'OverconstrainedError' || err?.name === 'NotFoundError')) {
+      setPreferredMic(''); // the remembered microphone is gone: fall back to the system default
+      return navigator.mediaDevices.getUserMedia({ audio: audioConstraints('') });
+    }
+    throw err;
+  }
+}
+
+/** Level meter on a stream. sample() returns {rms, peak, speaking}, or null while audio isn't running. */
+function createLevelMonitor(stream) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx || !stream) return null;
+  try {
+    const ctx = new Ctx();
+    ctx.resume?.().catch(() => {});
+    const source = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    let floor = null;
+    return {
+      sample() {
+        // A suspended context returns zeros: never let that pass for a dead microphone.
+        if (ctx.state !== 'running') return null;
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        let peak = 0;
+        for (let i = 0; i < buf.length; i += 1) {
+          const v = buf[i];
+          sum += v * v;
+          if (v > peak) peak = v;
+          else if (-v > peak) peak = -v;
+        }
+        const rms = Math.sqrt(sum / buf.length);
+        if (floor === null) floor = Math.min(rms, 0.02);
+        const threshold = Math.min(0.08, Math.max(MIN_SPEECH_RMS, floor * 3));
+        const speaking = rms > threshold;
+        if (!speaking) floor = floor * 0.95 + rms * 0.05;
+        return { rms, peak, speaking };
+      },
+      stop() {
+        try { source.disconnect(); } catch { /* already disconnected */ }
+        ctx.close().catch(() => {});
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Open a microphone and listen briefly. Resolves the open stream if it delivers any sound, else null. */
+async function probeMicrophone(deviceId) {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(deviceId) });
+  } catch {
+    return null;
+  }
+  const monitor = createLevelMonitor(stream);
+  let alive = false;
+  const end = Date.now() + PROBE_MS;
+  while (!alive && Date.now() < end) {
+    // eslint-disable-next-line no-await-in-loop
+    await sleep(FRAME_MS);
+    const frame = monitor?.sample();
+    if (frame && frame.peak > DEAD_SAMPLE) alive = true;
+  }
+  monitor?.stop();
+  if (alive) return stream;
+  stream.getTracks().forEach((t) => t.stop());
+  return null;
+}
 
 /** Final and interim text from a SpeechRecognitionResultList, without repeats. */
 function collectResults(results) {
@@ -160,7 +317,8 @@ let activeCapture = null; // only one microphone capture at a time across the wh
  * Start capturing one spoken turn.
  *
  * Options: lang ('hi-IN'...), onInterim(text), onLevel(0..1), onState('starting'|'listening'|'transcribing'),
- * onHeard() (first time speech is detected), endSilenceMs, noSpeechMs, maxMs.
+ * onHeard() (first time speech is detected), onDevice({label, deviceId}) (microphone in use),
+ * onNotice({kind, message}) (recovery progress), endSilenceMs, noSpeechMs, maxMs.
  * Returns { stop(), cancel(), result: Promise<{text, source, diagnostics} | {cancelled: true}> }.
  * stop() finishes and transcribes what was said so far; cancel() discards it.
  */
@@ -171,6 +329,8 @@ export function startVoiceCapture(options = {}) {
     onLevel = () => {},
     onState = () => {},
     onHeard = () => {},
+    onDevice = () => {},
+    onNotice = () => {},
     endSilenceMs = END_SILENCE_MS,
     noSpeechMs = NO_SPEECH_MS,
     maxMs = MAX_CAPTURE_MS,
@@ -180,37 +340,49 @@ export function startVoiceCapture(options = {}) {
 
   const diag = {
     lang,
-    recognition: !!Recognition,
-    recorderType: null,
-    events: [],
+    embedded: isEmbeddedBrowser(),
+    recognizerUsed: false,
+    recognizerEvents: [],
     recognitionError: null,
+    recognizerConflict: false,
+    recorderType: null,
+    device: null,
+    deviceId: null,
+    switchedFrom: null,
+    probed: [],
     peakRms: 0,
     voicedMs: 0,
     levelMonitor: false,
-    trackMuted: false,
+    events: [],
   };
-  const note = (event) => diag.events.length < 60 && diag.events.push(event);
+  const note = (event) => diag.events.length < 80 && diag.events.push(event);
 
   let resolveResult;
   let rejectResult;
   const result = new Promise((res, rej) => { resolveResult = res; rejectResult = rej; });
 
+  let support = null;
   let stream = null;
   let monitor = null;
   let recorder = null;
   let chunks = [];
+  let streamStartedAt = 0;
+  let lastAliveAt = 0; // last frame with any sound at all on the current microphone
+  let recovery = 'none'; // 'none' | 'running' | 'done'
   let rec = null;
   let recStarts = 0;
   let recEnded = Promise.resolve();
   let recRunning = false;
-  let recDeadAt = 0; // when the recogniser stopped for good on its own
+  let recSuspended = false; // we stopped the recogniser on purpose (dead or busy microphone)
+  let recDeadAt = 0; // when the recogniser stopped for good
+  let recHeardSound = false;
   let committedText = ''; // final text from recogniser sessions that already ended
   let sessionFinal = '';
   let sessionInterim = '';
   let lastResultAt = 0;
-  let recognizerHeardSpeech = false;
   let heard = false;
   let startedAt = 0;
+  let listenFrom = 0; // start of the current listening window (reset after a recovery)
   let lastVoiceAt = 0;
   let timer = null;
   let stopRequested = null; // 'manual' | 'cancel' | null, set before setup finished
@@ -227,8 +399,9 @@ export function startVoiceCapture(options = {}) {
 
   // --- recogniser ---------------------------------------------------------
   const startRecognizer = () => {
-    if (!Recognition || recStarts >= 4) return;
+    if (!Recognition || recStarts >= 4 || recSuspended) return;
     recStarts += 1;
+    diag.recognizerUsed = true;
     rec = new Recognition();
     rec.lang = lang;
     rec.continuous = true; // don't give up after the first short pause or a slow mic start
@@ -238,25 +411,29 @@ export function startVoiceCapture(options = {}) {
     sessionInterim = '';
     let endRecognizer;
     recEnded = new Promise((r) => { endRecognizer = r; });
-    rec.onaudiostart = () => note('audiostart');
-    rec.onsoundstart = () => note('soundstart');
-    rec.onspeechstart = () => { note('speechstart'); recognizerHeardSpeech = true; };
-    rec.onnomatch = () => note('nomatch');
+    const event = (name) => {
+      note(name);
+      if (diag.recognizerEvents.length < 12) diag.recognizerEvents.push(name);
+    };
+    rec.onaudiostart = () => event('audiostart');
+    rec.onsoundstart = () => { event('soundstart'); recHeardSound = true; };
+    rec.onspeechstart = () => { event('speechstart'); recHeardSound = true; };
+    rec.onnomatch = () => event('nomatch');
     rec.onresult = (e) => {
       const { final, interim } = collectResults(e.results);
       sessionFinal = final;
       sessionInterim = interim;
       lastResultAt = Date.now();
-      recognizerHeardSpeech = true;
+      recHeardSound = true;
       markHeard();
       onInterim([committedText, final, interim].filter(Boolean).join(' '));
     };
     rec.onerror = (e) => {
-      note(`error:${e.error}`);
+      event(`error:${e.error}`);
       if (e.error !== 'no-speech' && e.error !== 'aborted') diag.recognitionError = e.error;
     };
     rec.onend = () => {
-      note('end');
+      event('end');
       recRunning = false;
       // Keep what this session produced. Unfinalised interim words still count
       // (the last transcript is better than nothing when the session dies mid-phrase).
@@ -264,7 +441,7 @@ export function startVoiceCapture(options = {}) {
       sessionFinal = '';
       sessionInterim = '';
       endRecognizer();
-      if (finishing) return;
+      if (finishing || recSuspended) return;
       // It ended by itself. Restart it if it can still work; otherwise keep recording
       // (when we can) and let the server transcribe.
       if (!FATAL_RECOGNITION_ERRORS.has(diag.recognitionError) && recStarts < 4) {
@@ -277,7 +454,7 @@ export function startVoiceCapture(options = {}) {
       rec.start();
       recRunning = true;
     } catch (err) {
-      note(`start-failed:${err?.name}`);
+      event(`start-failed:${err?.name}`);
       diag.recognitionError = diag.recognitionError || 'start-failed';
       recRunning = false;
       recDeadAt = Date.now();
@@ -285,48 +462,135 @@ export function startVoiceCapture(options = {}) {
     }
   };
 
-  // --- level meter --------------------------------------------------------
-  const startMonitor = () => {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx || !stream) return null;
-    try {
-      const ctx = new Ctx();
-      ctx.resume?.().catch(() => {});
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      source.connect(analyser);
-      const buf = new Float32Array(analyser.fftSize);
-      let floor = null;
-      return {
-        sample() {
-          // A suspended context returns zeros: don't let that pass for a silent mic.
-          if (ctx.state !== 'running') return null;
-          analyser.getFloatTimeDomainData(buf);
-          let sum = 0;
-          for (let i = 0; i < buf.length; i += 1) sum += buf[i] * buf[i];
-          const rms = Math.sqrt(sum / buf.length);
-          if (floor === null) floor = Math.min(rms, 0.02);
-          const threshold = Math.min(0.08, Math.max(MIN_SPEECH_RMS, floor * 3));
-          const speaking = rms > threshold;
-          if (!speaking) floor = floor * 0.95 + rms * 0.05;
-          return { rms, speaking };
-        },
-        stop() {
-          try { source.disconnect(); } catch { /* already disconnected */ }
-          ctx.close().catch(() => {});
-        },
-      };
-    } catch {
-      return null;
+  const suspendRecognizer = () => {
+    if (recSuspended) return;
+    recSuspended = true;
+    recDeadAt = Date.now();
+    if (rec && recRunning) {
+      try { rec.abort(); } catch { /* not running */ }
     }
   };
+
+  // --- microphone stream, meter and recorder --------------------------------
+  const onTrackEnded = () => {
+    note('track-ended');
+    if (finishing) return;
+    finishing = true;
+    release();
+    try { rec?.abort(); } catch { /* not running */ }
+    rejectResult(new VoiceError('audio-capture', 'The microphone was disconnected while recording.', diag));
+  };
+
+  /** (Re)start recording the current stream from now on, discarding anything recorded before. */
+  const startRecorder = () => {
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.ondataavailable = null;
+      try { recorder.stop(); } catch { /* already stopped */ }
+    }
+    recorder = null;
+    chunks = [];
+    if (!support.recorder || !stream) return;
+    const current = stream;
+    try {
+      const type = pickRecorderType();
+      const r = new MediaRecorder(current, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      diag.recorderType = r.mimeType || type || 'default';
+      r.ondataavailable = (e) => { if (e.data?.size && stream === current && recorder === r) chunks.push(e.data); };
+      r.start(250);
+      recorder = r;
+    } catch (err) {
+      note(`recorder-failed:${err?.name}`);
+    }
+  };
+
+  const attachStream = (next) => {
+    if (stream && stream !== next) {
+      stream.getAudioTracks().forEach((t) => t.removeEventListener('ended', onTrackEnded));
+      stream.getTracks().forEach((t) => t.stop());
+    }
+    monitor?.stop();
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.ondataavailable = null; // audio from the previous microphone is discarded
+      try { recorder.stop(); } catch { /* already stopped */ }
+    }
+    stream = next;
+    chunks = [];
+    const track = next.getAudioTracks()[0];
+    const settings = track?.getSettings?.() || {};
+    diag.device = track?.label || null;
+    diag.deviceId = settings.deviceId || null;
+    diag.groupId = settings.groupId || null;
+    track?.addEventListener('ended', onTrackEnded);
+    onDevice({ label: diag.device, deviceId: diag.deviceId });
+
+    monitor = createLevelMonitor(next);
+    startRecorder();
+    streamStartedAt = Date.now();
+    lastAliveAt = 0;
+    lastVoiceAt = 0;
+    diag.voicedMs = 0;
+  };
+
+  // The microphone has delivered nothing but digital zeros. Recover if we can.
+  async function recoverDeadMicrophone() {
+    recovery = 'running';
+    note('dead-input');
+    onNotice({ kind: 'checking', message: `No sound is coming from ${diag.device ? `“${diag.device}”` : 'the microphone'}. Checking…` });
+
+    // 1. On some systems the browser's speech service and the recording can't share the
+    //    default microphone. Release the recogniser and see whether sound comes back.
+    const onDefaultDevice = !getPreferredMic() || diag.deviceId === 'default';
+    if (rec && recRunning && onDefaultDevice) {
+      const releasedAt = Date.now();
+      suspendRecognizer();
+      await sleep(900);
+      if (finishing) return;
+      if (lastAliveAt > releasedAt) {
+        diag.recognizerConflict = true;
+        writePref(PREF_RECOGNIZER, 'off'); // record-and-transcribe from now on in this browser
+        startRecorder(); // the user is asked to repeat: don't send the cut-off start
+        recovery = 'done';
+        listenFrom = Date.now();
+        onNotice({ kind: 'recovered', message: 'The browser’s speech service was holding the microphone. Fixed: please say that again.' });
+        return;
+      }
+    }
+
+    // 2. Try the other microphones (not when the user picked this one themselves).
+    if (!readPref(PREF_DEVICE_MANUAL)) {
+      const others = (await listMicrophones()).filter((m) => m.deviceId !== 'default' && m.deviceId !== 'communications'
+        && m.deviceId !== diag.deviceId && !(diag.groupId && m.groupId === diag.groupId));
+      for (const mic of others) {
+        if (finishing) return;
+        diag.probed.push(mic.label);
+        // eslint-disable-next-line no-await-in-loop
+        const live = await probeMicrophone(mic.deviceId);
+        if (finishing) { live?.getTracks().forEach((t) => t.stop()); return; }
+        if (live) {
+          diag.probed.pop();
+          diag.switchedFrom = diag.device || 'default microphone';
+          suspendRecognizer(); // it can only listen to the silent default microphone
+          setPreferredMic(mic.deviceId); // before attachStream, which reports the device to the UI
+          attachStream(live);
+          recovery = 'done';
+          listenFrom = Date.now();
+          onNotice({ kind: 'switched', message: `“${diag.switchedFrom}” was silent, so switched to “${mic.label}”. Please say that again.` });
+          return;
+        }
+      }
+    }
+
+    // 3. Nothing delivers sound: say so now rather than after the no-speech timeout.
+    recovery = 'done';
+    finish('dead-input');
+  }
 
   const tick = () => {
     const now = Date.now();
     const frame = monitor?.sample();
     if (frame) {
       diag.levelMonitor = true;
+      if (frame.peak > DEAD_SAMPLE) lastAliveAt = now;
       diag.peakRms = Math.max(diag.peakRms, frame.rms);
       onLevel(Math.min(1, Math.sqrt(frame.rms / 0.2)));
       if (frame.speaking) {
@@ -334,21 +598,25 @@ export function startVoiceCapture(options = {}) {
         lastVoiceAt = now;
         if (diag.voicedMs >= MIN_VOICED_MS) markHeard();
       }
+      // Digital silence since this microphone opened, and the speech service hasn't heard anything either.
+      if (!lastAliveAt && recovery === 'none' && !recHeardSound && now - streamStartedAt >= DEAD_AFTER_MS) {
+        recoverDeadMicrophone().catch((err) => { note(`recovery-failed:${err?.message}`); recovery = 'done'; finish('dead-input'); });
+      }
     }
-    const elapsed = now - startedAt;
-    if (elapsed >= maxMs) return finish('max-length');
+    if (now - startedAt >= maxMs) return finish('max-length');
+    if (recovery === 'running') return undefined; // don't time out while switching microphones
     if (heard) {
       // The speaker paused: no speech-level audio and no new recogniser words for a while.
       const lastActivity = Math.max(lastVoiceAt, lastResultAt);
       if (lastActivity && now - lastActivity >= endSilenceMs) return finish('auto');
-    } else if (elapsed >= noSpeechMs) {
+    } else if (now - listenFrom >= noSpeechMs) {
       return finish('no-speech-timeout');
     }
     return undefined;
   };
 
   // --- teardown -----------------------------------------------------------
-  const release = () => {
+  function release() {
     clearInterval(timer);
     timer = null;
     monitor?.stop();
@@ -356,7 +624,7 @@ export function startVoiceCapture(options = {}) {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     if (activeCapture === controller) activeCapture = null;
-  };
+  }
 
   const stopRecorder = () => new Promise((resolve) => {
     if (!recorder || recorder.state === 'inactive') return resolve();
@@ -392,12 +660,12 @@ export function startVoiceCapture(options = {}) {
       }
 
       // Nothing usable from the recogniser. Explain why, or ask the server.
-      if (diag.levelMonitor && (diag.peakRms < SILENT_PEAK_RMS || (diag.trackMuted && !heard))) {
-        throw new VoiceError('mic-silent', undefined, diag);
+      if (diag.levelMonitor && !lastAliveAt && !recHeardSound) {
+        throw new VoiceError('mic-silent', micSilentMessage(diag), diag);
       }
-      const spoke = heard || recognizerHeardSpeech;
-      if (!spoke && diag.levelMonitor) {
-        throw new VoiceError(reason === 'manual' ? 'stopped-early' : 'no-speech', undefined, diag);
+      const spoke = heard || recHeardSound;
+      if (!spoke && diag.levelMonitor && reason === 'manual' && Date.now() - listenFrom < EARLY_STOP_MS) {
+        throw new VoiceError('stopped-early', undefined, diag);
       }
       if (!audio || audio.size < 1000) {
         if (diag.recognitionError === 'not-allowed' || diag.recognitionError === 'service-not-allowed') throw new VoiceError('not-allowed', undefined, diag);
@@ -408,11 +676,22 @@ export function startVoiceCapture(options = {}) {
         throw new VoiceError(reason === 'manual' ? 'stopped-early' : 'no-speech', undefined, diag);
       }
 
+      // The recording has sound in it (perhaps quiet): let the server decide whether it holds words.
       onState('transcribing');
       const controllerAbort = new AbortController();
       abortTranscription = () => controllerAbort.abort();
-      const server = await transcribeAudio(audio, lang, { signal: controllerAbort.signal });
-      return resolveResult({ text: server.text.trim(), source: `server:${server.source}`, server, diagnostics: { ...diag, audioBytes: audio.size } });
+      try {
+        const server = await transcribeAudio(audio, lang, { signal: controllerAbort.signal });
+        return resolveResult({ text: server.text.trim(), source: `server:${server.source}`, server, diagnostics: { ...diag, audioBytes: audio.size } });
+      } catch (err) {
+        if (err instanceof VoiceError && err.code === 'no-words') {
+          if (diag.levelMonitor && diag.peakRms < QUIET_PEAK_RMS) throw new VoiceError('mic-quiet', undefined, diag);
+          if (!spoke) throw new VoiceError('no-speech', undefined, diag);
+          throw new VoiceError('no-words', undefined, diag);
+        }
+        if (err instanceof VoiceError && err.code === 'mic-silent') throw new VoiceError('mic-silent', micSilentMessage(diag), diag);
+        throw err;
+      }
     } catch (err) {
       release();
       if (err instanceof VoiceError && err.code === 'aborted') return resolveResult({ cancelled: true, diagnostics: diag });
@@ -439,54 +718,34 @@ export function startVoiceCapture(options = {}) {
   (async () => {
     onState('starting');
     stopSpeaking(); // don't transcribe our own text-to-speech
-    const support = voiceSupport();
+    support = voiceSupport();
     if (!support.available) {
       throw new VoiceError(support.secure ? 'unsupported' : 'insecure-context');
     }
+    let opened = null;
     if (support.microphone) {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
+        opened = await openMicrophone(getPreferredMic());
       } catch (err) {
         throw new VoiceError(micErrorCode(err), undefined, `${err?.name}: ${err?.message}`);
       }
-      const track = stream.getAudioTracks()[0];
-      diag.device = track?.label || null;
-      diag.trackMuted = !!track?.muted;
-      track?.addEventListener('mute', () => { diag.trackMuted = true; note('track-muted'); });
-      track?.addEventListener('ended', () => {
-        note('track-ended');
-        if (!finishing) {
-          finishing = true;
-          release();
-          try { rec?.abort(); } catch { /* not running */ }
-          rejectResult(new VoiceError('audio-capture', 'The microphone was disconnected while recording.', diag));
-        }
-      });
     } else if (!support.secure) {
       throw new VoiceError('insecure-context');
     }
-    if (stopRequested === 'cancel') { release(); resolveResult({ cancelled: true, diagnostics: diag }); return; }
-
-    monitor = startMonitor();
-    if (stream && support.recorder) {
-      try {
-        const type = pickRecorderType();
-        recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
-        diag.recorderType = recorder.mimeType || type || 'default';
-        recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
-        recorder.start(250);
-      } catch (err) {
-        note(`recorder-failed:${err?.name}`);
-        recorder = null;
-      }
+    if (stopRequested === 'cancel') {
+      opened?.getTracks().forEach((t) => t.stop());
+      resolveResult({ cancelled: true, diagnostics: diag });
+      return;
     }
-    startRecognizer();
+    if (opened) attachStream(opened);
+    // A browser where the speech service and the recording fought over the microphone
+    // before records only, and the server transcribes.
+    if (!(stream && readPref(PREF_RECOGNIZER) === 'off')) startRecognizer();
     if (!recorder && !recRunning) {
       throw new VoiceError(diag.recognitionError === 'start-failed' ? 'audio-capture' : 'unsupported', undefined, diag);
     }
     startedAt = Date.now();
+    listenFrom = startedAt;
     onState('listening');
     timer = setInterval(tick, FRAME_MS);
     if (stopRequested) finish(stopRequested);

@@ -4,7 +4,6 @@ import { client } from '../api/client';
 import { SourceTag, Spinner } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
-import { useToast } from '../components/Toast';
 import VoiceMeter from '../components/VoiceMeter';
 import { canSpeak, guessLang, speak, stopSpeaking } from '../lib/speech';
 import { useVoiceInput } from '../lib/useVoiceInput';
@@ -28,10 +27,8 @@ export default function Assistant() {
   const [voiceLang, setVoiceLang] = useState('en-IN');
   const [voiceReply, setVoiceReply] = useState(true);
   const scrollRef = useRef(null);
-  const toast = useToast();
   const voice = useVoiceInput({
     onResult: (text) => send(text, { spoken: true }),
-    onError: (err) => toast(err.message, err.severity),
   });
 
   useEffect(() => {

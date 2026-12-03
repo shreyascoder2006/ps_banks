@@ -27,7 +27,6 @@ export default function FrontlineAssist() {
   const logRef = useRef(null);
   const voice = useVoiceInput({
     onResult: (text, { id }) => addTurn(id, text),
-    onError: (err) => toast(err.message, err.severity),
   });
   const listening = voice.active ? voice.activeId : null; // 'customer' | 'staff' | null
   const interim = voice.interim;
@@ -57,7 +56,7 @@ export default function FrontlineAssist() {
       const res = await client.post('/assistant/translate', { text, source_lang: from, target_lang: to, speaker });
       const turn = { id: Date.now(), speaker, original: text, translated: res.data.translation, from, to, source: res.data.source, at: new Date() };
       setTurns((t) => [...t, turn]);
-      if (tts) speak(res.data.translation, to);
+      if (tts) speak(res.data.translation, res.data.source.startsWith('fallback') ? from : to);
       if (res.data.source.startsWith('fallback')) toast('Translation unavailable (no LLM key) - showing original text', 'info');
     } catch (err) {
       toast(err.response?.data?.detail || 'Translation failed', 'error');

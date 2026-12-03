@@ -43,7 +43,12 @@ MIN_AUDIO_BYTES = 256  # smaller than any container header plus one audio frame
 SAMPLE_RATE = 16_000
 # Peak amplitude (float PCM, full scale = 1.0) below which a recording is
 # treated as digital silence: a muted, disconnected or wrong input device.
-SILENT_PEAK = 0.002
+# (About -70 dBFS: far below the noise floor of any working microphone, so a
+# quiet voice on a low-gain microphone is still transcribed.)
+SILENT_PEAK = 0.0003
+# Quiet recordings are boosted to this peak before the offline model sees them.
+TARGET_PEAK = 0.5
+MAX_GAIN = 60.0
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 GROQ_MODEL = "whisper-large-v3-turbo"
@@ -259,8 +264,18 @@ def local_model_loaded() -> bool:
     return _whisper_model.cache_info().currsize > 0
 
 
+def _normalised(pcm):
+    """Lift a quiet recording (low-gain or distant microphone) to a normal level."""
+    import numpy as np
+
+    peak = float(np.max(np.abs(pcm))) if pcm.size else 0.0
+    if 0.0 < peak < TARGET_PEAK:
+        return pcm * min(TARGET_PEAK / peak, MAX_GAIN)
+    return pcm
+
+
 def _local(audio: _Audio, lang: Optional[str]) -> str:
-    pcm = audio.pcm()
+    pcm = _normalised(audio.pcm())
     model = local_model()
     if lang and lang not in model.supported_languages:
         lang = None  # unknown to Whisper: auto-detect rather than fail

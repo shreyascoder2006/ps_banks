@@ -7,6 +7,7 @@ The fixtures are real speech (espeak-ng), not tones:
 speech_en.webm is Opus in WebM, which is what Chrome/Edge MediaRecorder uploads.
 """
 import io
+from pathlib import Path
 import re
 import wave
 
@@ -255,3 +256,14 @@ def test_incompatible_decoder_is_reported_not_blamed_on_the_audio(client, no_clo
     detail = res.json()["detail"]
     assert detail["code"] == "stt-failed"
     assert "av<19" in detail["attempts"][0]["error"]
+
+
+def test_quiet_microphone_speech_is_still_transcribed(client, no_cloud_keys):
+    """A low-gain microphone (speech peaking around -40 dBFS) is not 'silent'."""
+    from faster_whisper.audio import decode_audio
+
+    speech = decode_audio(str(Path(__file__).parent / "fixtures" / "speech_en.wav"), sampling_rate=16_000)
+    quiet = speech / np.max(np.abs(speech)) * 0.01
+    res = _post(client, _wav(quiet))
+    assert res.status_code == 200, res.text
+    assert "savings account" in res.json()["text"].lower()

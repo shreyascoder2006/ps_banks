@@ -82,8 +82,15 @@ silently fabricating data, this file tags every non-obvious signal as
   (`STT_LOCAL_MODEL`, default `base`; downloaded once, ~140 MB, on first use).
   The offline `base` model is accurate for English but noticeably weaker for
   Indian languages; set `GROQ_API_KEY` or use `STT_LOCAL_MODEL=small` for better
-  Hindi/Marathi/Tamil. Silence, a muted mic, a denied permission and "no words
-  found" are reported as such, never turned into invented text. Text-to-speech
+  Hindi/Marathi/Tamil. If the microphone delivers pure digital silence (muted,
+  blocked for desktop apps in Windows privacy settings, a virtual or
+  disconnected default device, or held by the browser's speech service), the
+  browser releases its speech service and then tries the other microphones,
+  switching to (and remembering) the first one that delivers sound; the
+  microphone can also be chosen by hand in the voice panel. Embedded
+  Electron/IDE browsers often get no microphone audio at all: use Chrome or Edge.
+  Silence, a muted mic, a denied permission and "no words found" are reported as
+  such, never turned into invented text. Text-to-speech
   depends on the voices installed in the OS/browser. Typed input always works. Translation,
   translated process guides and the bilingual summary need `GROQ_API_KEY`;
   without it they return the original text tagged `fallback-no-groq-key`.
