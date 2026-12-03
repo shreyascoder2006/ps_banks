@@ -11,6 +11,7 @@ import { client } from '../api/client';
 import { RiskBadge } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
+import RunCampaignButton from '../components/RunCampaign';
 import StatCard from '../components/StatCard';
 import BranchMap from '../components/BranchMap';
 import BlockStrip from '../components/BlockStrip';
@@ -81,7 +82,17 @@ export default function Overview() {
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <Card title="Critical watchlist" noPad className="col-span-2" tour="watchlist">
+        <Card
+          title="Critical watchlist"
+          noPad
+          className="col-span-2"
+          tour="watchlist"
+          action={
+            <RunCampaignButton audience={{ riskLevels: ['critical'] }} label="All critical-risk customers">
+              Run campaign{stats ? ` · all ${stats.byRiskLevel.critical.toLocaleString()} critical` : ''}
+            </RunCampaignButton>
+          }
+        >
           {!criticalCustomers ? (
             <div className="p-5 space-y-2">
               {Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-10" />)}
@@ -133,12 +144,15 @@ export default function Overview() {
                   }}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-4">
+              <div className="space-y-1.5 mt-4">
                 {RISK_ORDER.map((level, i) => (
                   <div key={level} className="flex items-center gap-1.5 text-xs">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: RISK_COLORS[level] }} />
                     <span className="text-gray-400 capitalize">{level}</span>
-                    <span className="text-white font-medium ml-auto">{riskCounts[i]}</span>
+                    <span className="text-white font-medium ml-auto tabular-nums">{riskCounts[i].toLocaleString()}</span>
+                    <RunCampaignButton variant="link" audience={{ riskLevels: [level] }} label={`${level} risk customers`} className="w-28 justify-end">
+                      Run campaign
+                    </RunCampaignButton>
                   </div>
                 ))}
               </div>

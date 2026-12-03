@@ -20,6 +20,19 @@ GANACHE_PRIVATE_KEY = os.getenv("GANACHE_PRIVATE_KEY", "")
 AUDIT_CONTRACT_ADDRESS = os.getenv("AUDIT_CONTRACT_ADDRESS", "")
 AUDIT_CONTRACT_ABI_PATH = os.getenv("AUDIT_CONTRACT_ABI_PATH", "blockchain/AuditTrail.abi.json")
 
+# --- Email Sequencing module (email_seq/) -------------------------------
+# "Run campaign" pushes a customer group into the sequencing module's API as
+# an Import List, then sends the browser to its UI. Server-side only.
+SEQ_API_URL = os.getenv("SEQ_API_URL", "http://localhost:5000/api").rstrip("/")
+SEQ_APP_URL = os.getenv("SEQ_APP_URL", "http://localhost:5174").rstrip("/")
+SEQ_LOGIN_EMAIL = os.getenv("SEQ_LOGIN_EMAIL", "ps_banks@localhost")
+SEQ_LOGIN_PASSWORD = os.getenv("SEQ_LOGIN_PASSWORD", "")
+SEQ_TIMEOUT_SECONDS = float(os.getenv("SEQ_TIMEOUT_SECONDS", "120"))
+# The churn dataset has no email addresses. Customers without a real one get
+# a clearly fake, undeliverable address on this reserved ".invalid" domain.
+CAMPAIGN_EMAIL_DOMAIN = os.getenv("CAMPAIGN_EMAIL_DOMAIN", "ps-banks.invalid")
+CUSTOMER_EMAILS_PATH = BASE_DIR / "data" / "customer_emails.csv"
+
 DATA_DIR = BASE_DIR / "data"
 CHURN_DATA_PATH = DATA_DIR / "churn_data.csv"
 BANKCHURNERS_DATA_PATH = DATA_DIR / "BankChurners.csv"

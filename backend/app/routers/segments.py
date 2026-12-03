@@ -25,7 +25,7 @@ def list_segment_customers(
     offset: int = 0,
 ):
     df = compute_segments()
-    scored = score_all_customers()[["CustomerId", "churn_risk_score", "churn_risk_level", "branch"]]
+    scored = score_all_customers()[["CustomerId", "churn_risk_score", "churn_risk_level"]]
     df = df.merge(scored, on="CustomerId", how="left")
     if segment:
         df = df[df["segment"] == segment]

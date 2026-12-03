@@ -1,0 +1,60 @@
+# ─── Dependencies ─────────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ─── Build outputs ────────────────────────────────────────────────
+dist/
+build/
+out/
+dist-test/
+
+# ─── Environment ──────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ─── Logs ─────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── OS / Editor ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ─── TypeScript ───────────────────────────────────────────────────
+*.tsbuildinfo
+
+# ─── Test coverage ────────────────────────────────────────────────
+coverage/
+.nyc_output/
+
+# ─── Misc ─────────────────────────────────────────────────────────
+*.pem
+.cache/
+tmp/
+temp/
+scratch/
+eslint-output.*
+test-bug.mjs
+*.rdb
+dump.rdb
+*.tar.gz
+deploy_bundle.tar.gz
+deploy_remote*.cjs
+deploy_remote*.js
+memurai-log.txt

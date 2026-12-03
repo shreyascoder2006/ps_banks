@@ -8,6 +8,7 @@ import { client } from '../api/client';
 import { RiskBadge } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
+import RunCampaignButton from '../components/RunCampaign';
 import { baseGridOptions, chartColors } from '../lib/chartTheme';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
@@ -105,12 +106,24 @@ export default function Segments() {
               <div className="flex justify-between text-sm"><span className="text-gray-400">Balance protected</span><span className="text-gold font-semibold tabular-nums">₹{(impact.balanceProtected / 10000000).toFixed(2)}Cr</span></div>
               <div className="flex justify-between text-sm"><span className="text-gray-400">Expected churners avoided</span><span className="text-risk-low font-semibold tabular-nums">{impact.expectedChurnersAvoided}</span></div>
               <p className="text-[11px] text-gray-500 pt-1">{impact.note}</p>
+              <RunCampaignButton
+                audience={{ rfmSegment: active, riskLevels: ['critical', 'high'] }}
+                label={`${active} · at-risk (critical/high)`}
+                className="w-full justify-center mt-2 py-2"
+              >
+                Run campaign · {impact.atRiskCount} at-risk
+              </RunCampaignButton>
             </div>
           ) : <div className="skeleton h-32" />}
         </Card>
       </div>
 
-      <Card title={`${active} · highest-risk members`} noPad className="mb-4" action={members && <span className="text-xs text-gray-500">{members.total} in segment</span>}>
+      <Card title={`${active} · highest-risk members`} noPad className="mb-4" action={
+        <div className="flex items-center gap-3">
+          {members && <span className="text-xs text-gray-500">{members.total} in segment</span>}
+          <RunCampaignButton audience={{ rfmSegment: active }} label={`${active} segment`} />
+        </div>
+      }>
         {!members ? (
           <div className="p-5 space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-10" />)}</div>
         ) : (

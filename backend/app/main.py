@@ -10,6 +10,7 @@ from .routers import (
     realtime_routes,
     assistant_routes,
     blockchain_routes,
+    campaign_routes,
     complaints_routes,
     customers,
     forecast_routes,
@@ -57,6 +58,7 @@ app.include_router(activity_routes.router)
 app.include_router(realtime_routes.router)
 app.include_router(assistant_routes.router)
 app.include_router(blockchain_routes.router)
+app.include_router(campaign_routes.router)
 
 
 @app.get("/")

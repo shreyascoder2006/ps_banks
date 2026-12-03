@@ -8,6 +8,7 @@ import { RiskBadge } from '../components/Badge';
 import Card from '../components/Card';
 import OutreachPanel from '../components/OutreachPanel';
 import PageHeader from '../components/PageHeader';
+import RunCampaignButton from '../components/RunCampaign';
 import StatCard from '../components/StatCard';
 import { chartColors } from '../lib/chartTheme';
 import { useDebounce } from '../lib/hooks';
@@ -200,6 +201,11 @@ export default function Pulse() {
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2">
+          <RunCampaignButton
+            audience={{ riskLevels: riskLevel ? [riskLevel] : [], branch, q: debouncedQ.trim() }}
+          >
+            Run campaign{total ? ` · ${total.toLocaleString()}` : ''}
+          </RunCampaignButton>
           <select className="input-field py-1.5 text-xs w-44" value={branch} onChange={(e) => setBranch(e.target.value)}>
             <option value="">All branches</option>
             {branches.map((b) => <option key={b.branch} value={b.branch}>{b.branch} · {b.critical} critical</option>)}
