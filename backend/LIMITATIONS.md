@@ -85,10 +85,17 @@ silently fabricating data, this file tags every non-obvious signal as
   Hindi/Marathi/Tamil. If the microphone delivers pure digital silence (muted,
   blocked for desktop apps in Windows privacy settings, a virtual or
   disconnected default device, or held by the browser's speech service), the
-  browser releases its speech service and then tries the other microphones,
-  switching to (and remembering) the first one that delivers sound; the
-  microphone can also be chosen by hand in the voice panel. Embedded
-  Electron/IDE browsers often get no microphone audio at all: use Chrome or Edge.
+  browser releases its speech service, tries the other microphones, then reopens
+  the same microphone with voice processing, in stereo and as the Windows
+  "communications" device (some DSP laptop microphone arrays only work one way),
+  and uses (and remembers) the first that delivers sound; the microphone can also
+  be chosen by hand in the voice panel. When nothing delivers sound, the recording
+  is still checked by the server before the microphone is reported silent, and the
+  panel lists what to check (mute key, system input volume and test, audio
+  enhancements, laptop audio apps, other apps using the microphone, privacy
+  settings). A microphone muted in hardware or by the system cannot be unmuted
+  from a web page. Embedded Electron/IDE browsers often get no microphone audio
+  at all: use Chrome or Edge.
   Silence, a muted mic, a denied permission and "no words found" are reported as
   such, never turned into invented text. Text-to-speech
   depends on the voices installed in the OS/browser. Typed input always works. Translation,

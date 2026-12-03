@@ -44,7 +44,12 @@ function VoiceError({ voice, className }) {
           : <AlertTriangle size={15} className="mt-0.5 shrink-0 text-risk-critical" aria-hidden="true" />}
         <div className="min-w-0 flex-1">
           <p className="text-sm text-gray-200">{err.message}</p>
-          {details && !info && <p className="mt-1 break-words text-xs text-gray-500" data-voice-details>{details}</p>}
+          {err.steps?.length > 0 && !info && (
+            <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs text-gray-300 marker:text-gray-500" data-voice-steps>
+              {err.steps.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+          )}
+          {details && !info && <p className="mt-1.5 break-words text-xs text-gray-500" data-voice-details>{details}</p>}
         </div>
         <button type="button" onClick={voice.dismissError} className="text-gray-500 hover:text-white" aria-label="Dismiss voice message">
           <X size={14} aria-hidden="true" />
@@ -66,7 +71,7 @@ function VoiceError({ voice, className }) {
  * Live status for a voice capture from useVoiceInput(): a level meter that moves
  * with the microphone input, a timer, what the recogniser has heard so far,
  * Stop & send / Cancel, and the microphone in use. After a failure it shows the
- * reason, what the microphone delivered, a microphone chooser and Try again.
+ * reason, what to check, what the microphone delivered, a microphone chooser and Try again.
  */
 export default function VoiceMeter({ voice, showInterim = true, className = '' }) {
   const barRefs = useRef([]);
