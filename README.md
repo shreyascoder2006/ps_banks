@@ -1,6 +1,6 @@
-# ps_banks — Bank Customer Intelligence & Retention Console
+# Aurus
 
-A merged banking platform combining two hackathon/IPD projects into one:
+Aurus is a banking workspace for customer retention and complaints. It combines two hackathon/IPD projects:
 
 - **Aurus-IPD** (banking-themed churn dashboard, complaint inbox, RBI policy
   assistant) — contributed the domain framing and UI concept, but had no
@@ -10,7 +10,7 @@ A merged banking platform combining two hackathon/IPD projects into one:
   real backend architecture, but was generic e-commerce/CRM, not banking.
 
 This repo keeps Outliers' FastAPI backend as the single source of truth and
-Outliers' React shell as the frontend, with all of Aurus's banking features
+Outliers' React shell as the frontend, with the original Aurus-IPD banking features
 (churn risk, complaints, RBI policy assistant) rebuilt on top of it as real
 endpoints instead of client-side mocks — and fixes the security issues found
 in both originals along the way (hardcoded API keys, unsigned fake "JWT",
@@ -20,12 +20,12 @@ open CORS, private keys in query strings).
 
 | Area | Before | Now |
 |---|---|---|
-| Churn risk | Hand-rolled `if` scoring in the browser (Aurus) | Real `RandomForestClassifier` trained on the same dataset, served via API |
+| Churn risk | Hand-rolled `if` scoring in the browser (Aurus-IPD) | Real `RandomForestClassifier` trained on the same dataset, served via API |
 | Segmentation | Generic e-commerce RFM on retail transactions (Outliers) | RFM adapted to banking signals (balance, activity, product depth) |
 | Trend Analysis | 90 days of fabricated random-walk data (Outliers) | Real product-adoption trend from tenure cohorts |
 | Competitive Index | Generic retail/stock index (Outliers) | Banking market-sentiment index (bank stocks, banking search terms) |
-| Complaints | CFPB data faked as Indian names, fetched from the browser (Aurus) | Same relabeling approach, fetched server-side |
-| Policy Assistant | RBI PDFs parsed in-browser with a client-side Groq key (Aurus) | Parsed server-side, Groq key never leaves the backend |
+| Complaints | CFPB data faked as Indian names, fetched from the browser (Aurus-IPD) | Same relabeling approach, fetched server-side |
+| Policy Assistant | RBI PDFs parsed in-browser with a client-side Groq key (Aurus-IPD) | Parsed server-side, Groq key never leaves the backend |
 | Blockchain | Forecast-only contract, private key in a GET query string (Outliers) | Generic audit-trail contract, signer config is server-side only |
 | Auth | No backend at all / unsigned base64 "token" | None - login was removed; the console and API are open (see Security notes) |
 

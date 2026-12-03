@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="ps_banks API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Aurus API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -61,4 +61,4 @@ app.include_router(blockchain_routes.router)
 
 @app.get("/")
 def root():
-    return {"service": "ps_banks API", "status": "ok"}
+    return {"service": app.title, "status": "ok"}

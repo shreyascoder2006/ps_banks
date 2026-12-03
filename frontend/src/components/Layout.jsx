@@ -66,7 +66,7 @@ export default function Layout() {
       <aside className="workspace-rail">
         <Link to="/" className="workspace-brand">
           <span className="brand-mark" aria-hidden="true"><Wallet size={19} /></span>
-          <span>ps_banks</span>
+          <span>Aurus</span>
         </Link>
         <WorkspaceNav label="Main navigation" />
       </aside>
