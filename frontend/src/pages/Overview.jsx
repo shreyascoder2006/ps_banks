@@ -15,6 +15,30 @@ import { useEvent } from '../lib/realtime';
 const LIVE_TYPES = ['complaint_logged', 'complaint_status', 'complaint_message', 'outreach_triggered', 'outreach_outcome', 'risk_changed', 'balance_moved', 'model_retrained', 'audit_stored'];
 const wholeNumber = new Intl.NumberFormat('en-IN');
 const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short' });
+const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+// Activity can span several days; a bare time would make yesterday's 12:39 pm look newer than today's 12:26 pm.
+function whenLabel(at) {
+  const date = new Date(at);
+  const daysAgo = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
+  if (daysAgo === 0) return time.format(date);
+  if (daysAgo === 1) return `Yesterday, ${time.format(date)}`;
+  return `${day.format(date)}, ${time.format(date)}`;
+}
+
+function signed(value) {
+  return `${value > 0 ? '+' : value < 0 ? '\u2212' : ''}${Math.abs(value)}`;
+}
+
+function placeholderNote(components) {
+  const names = Object.entries(components || {})
+    .filter(([, component]) => component.source === 'fallback')
+    .map(([name]) => name.replace(/_/g, ' '));
+  if (!names.length) return null;
+  const list = names.join(' and ');
+  return `${list[0].toUpperCase()}${list.slice(1)} ${names.length > 1 ? 'are placeholders' : 'is a placeholder'}, not live data.`;
+}
 
 function inCrore(value) {
   return `₹${(value / 1e7).toFixed(2)} cr`;
@@ -67,11 +91,13 @@ export default function Overview() {
   useInterval(refreshLive, 30000);
   useEvent(LIVE_TYPES, refreshLive);
 
-  const refresh = () => {
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    if (refreshing) return;
     invalidateApiCache(); // the Refresh button always re-reads from the server
-    refreshLive();
-    refreshSentiment();
-    refreshForecast();
+    setRefreshing(true);
+    await Promise.all([refreshCustomers(), refreshCases(), refreshActivity(), refreshSentiment(), refreshForecast()]);
+    setRefreshing(false);
   };
 
   const stats = customers.data;
@@ -79,6 +105,7 @@ export default function Overview() {
   const composite = sentiment.data?.composite_score;
   const growth = forecast.data?.trend_slope_customers_per_year;
   const entries = activity.data?.events;
+  const marketNote = placeholderNote(sentiment.data?.components);
 
   return (
     <>
@@ -87,7 +114,10 @@ export default function Overview() {
         action={
           <div className="flex flex-wrap items-center gap-3">
             {customers.updatedAt && <span className="text-xs text-gray-500">Updated {time.format(customers.updatedAt)}</span>}
-            <button type="button" onClick={refresh} className="btn-ghost control"><RefreshCw size={14} aria-hidden="true" />Refresh</button>
+            <button type="button" onClick={refresh} aria-busy={refreshing} className="btn-ghost control">
+              <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'motion-safe:animate-spin' : undefined} />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
           </div>
         }
       />
@@ -155,33 +185,37 @@ export default function Overview() {
       </div>
 
       <div className="overview-grid mt-5 items-start">
-        <Card title="Recent activity" noPad>
-          {entries?.length > 0 ? (
-            <ul className="divide-y divide-surface-edge">
-              {entries.map((event, index) => (
-                <li key={`${event.at}-${event.title}-${index}`}>
-                  <Link className="flex items-start justify-between gap-3 px-4 py-3 text-sm hover:bg-white/[0.05] sm:px-5" to={activityDestination(event)}>
-                    <span>{event.title}</span>
-                    <time className="shrink-0 text-xs text-gray-500" dateTime={event.at}>{time.format(new Date(event.at))}</time>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : <SectionMessage error={activity.error} loading={entries ? 'No recent activity.' : 'Loading activity…'} />}
-        </Card>
+        <div className="grid min-w-0 gap-4 xl:gap-5">
+          <Card title="Recent activity" noPad>
+            {entries?.length > 0 ? (
+              <ul className="divide-y divide-surface-edge">
+                {entries.map((event, index) => (
+                  <li key={`${event.at}-${event.title}-${index}`}>
+                    <Link className="grid gap-1 px-4 py-3 text-sm hover:bg-white/[0.05] sm:flex sm:items-start sm:justify-between sm:gap-3 sm:px-5" to={activityDestination(event)}>
+                      <span>{event.title}</span>
+                      <time className="shrink-0 text-xs text-gray-500 sm:pt-0.5" dateTime={event.at}>{whenLabel(event.at)}</time>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : <SectionMessage error={activity.error} loading={entries ? 'No recent activity.' : 'Loading activity…'} />}
+          </Card>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:gap-5">
+            <Card title="Market indicators" action={<Link className="text-link text-sm" to="/sentiment">View indicators</Link>}>
+              <p className="stat-value">{composite ?? '—'} <span className="text-sm font-normal text-gray-400">/ 100</span></p>
+              <p className="mt-1 text-pretty text-sm text-gray-400">{sentiment.error ? 'Market data unavailable.' : 'Composite market score'}</p>
+              {marketNote && <p className="stat-detail mt-1 text-pretty">{marketNote}</p>}
+            </Card>
+            <Card title="Growth forecast" action={<Link className="text-link text-sm" to="/forecast">View forecast</Link>}>
+              <p className="stat-value">{growth == null ? '—' : signed(growth)}</p>
+              <p className="mt-1 text-pretty text-sm text-gray-400">{forecast.error ? 'Forecast unavailable.' : 'Illustrative change in new customers per year'}</p>
+            </Card>
+          </div>
+        </div>
+
         <Card title="Demo branch map">
           <BranchMap />
-        </Card>
-      </div>
-
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:gap-5">
-        <Card title="Market indicators" action={<Link className="text-link text-sm" to="/sentiment">View indicators</Link>}>
-          <p className="stat-value">{composite ?? '—'} <span className="text-sm font-normal text-gray-400">/ 100</span></p>
-          <p className="mt-1 text-sm text-gray-400">{sentiment.error ? 'Market data unavailable.' : 'Composite market score'}</p>
-        </Card>
-        <Card title="Growth forecast" action={<Link className="text-link text-sm" to="/forecast">View forecast</Link>}>
-          <p className="stat-value">{growth == null ? '—' : `${growth > 0 ? '+' : ''}${growth}`}</p>
-          <p className="mt-1 text-sm text-gray-400">{forecast.error ? 'Forecast unavailable.' : 'Illustrative change in new customers per year'}</p>
         </Card>
       </div>
     </>

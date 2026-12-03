@@ -28,7 +28,7 @@ export default function RunCampaignButton({ audience, label, variant = 'primary'
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${base} ${className}`} data-run-campaign>
-        <Send size={variant === 'link' ? 11 : 13} />
+        <Send size={variant === 'link' ? 11 : 13} aria-hidden="true" />
         {children ?? 'Run campaign'}
       </button>
       {open && <CampaignModal body={body} onClose={() => setOpen(false)} />}
