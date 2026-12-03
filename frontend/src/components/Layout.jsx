@@ -9,7 +9,7 @@ import StoryMode from './StoryMode';
 import TopBar from './TopBar';
 
 const NAV_GROUPS = [
-  { items: [{ to: '/', label: 'Overview', icon: LayoutDashboard, end: true }] },
+  { items: [{ to: '/overview', label: 'Overview', icon: LayoutDashboard, end: true }] },
   { title: 'Customer management', items: [
     { to: '/pulse', label: 'Customer Retention', icon: Users },
     { to: '/outreach', label: 'Follow-ups', icon: ListChecks },

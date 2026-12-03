@@ -28,7 +28,7 @@ const PAGES = {
 };
 
 const DATA = {
-  '/': ['/customers/branches', '/customers/stats', '/complaints', '/activity?limit=8', '/sentiment/market', '/forecast/growth?periods=1'],
+  '/overview': ['/customers/branches', '/customers/stats', '/complaints', '/activity?limit=8', '/sentiment/market', '/forecast/growth?periods=1'],
   '/pulse': ['/customers/branches', '/customers?sort=risk&order=desc&limit=25&offset=0'],
   '/outreach': ['/outreach/actions', '/outreach/effectiveness'],
   '/segments': ['/segments', '/segments/customers?segment=At-Risk&limit=15', '/segments/impact?segment=At-Risk&win_back_pct=10'],

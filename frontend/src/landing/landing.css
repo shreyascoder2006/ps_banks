@@ -1,0 +1,69 @@
+/* Styles for the public landing page (src/landing). Everything is scoped under .landing-root
+   or uses names that do not collide with the console's own classes. */
+
+.landing-root {
+  background: #060607;
+  color: #e7eaf2;
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.landing-root ::selection {
+  background: #b8f14d;
+  color: #0c0f05;
+}
+/* the landing links use anchors for in-page navigation */
+html.landing-active {
+  scroll-behavior: smooth;
+}
+
+/* Globe rotation. The dotted landmasses are drawn twice, one map-width
+   apart, so sliding a full 1600-unit width loops back to the start seamlessly. */
+@keyframes globe-spin {
+  from { transform: translateX(0); }
+  to { transform: translateX(-1600px); }
+}
+.globe-spin { animation: globe-spin 150s linear infinite; }
+
+/* Day/night terminator drifting across the surface, slower than the landmasses. */
+@keyframes globe-terminator {
+  from { transform: translateX(-700px); }
+  to { transform: translateX(1700px); }
+}
+.globe-terminator { animation: globe-terminator 95s linear infinite; }
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-12px); }
+}
+.animate-floaty { animation: floaty 7s ease-in-out infinite; }
+.animate-floaty-slow { animation: floaty 10s ease-in-out infinite; }
+
+@keyframes ping-soft {
+  0% { transform: scale(1); opacity: 0.9; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.animate-ping-soft { animation: ping-soft 2.2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* ShinyText */
+.shiny-text {
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0.95) 50%, rgba(255, 255, 255, 0) 60%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  display: inline-block;
+  animation: shiny-run 4s linear infinite;
+}
+.shiny-text-disabled { animation: none; }
+@keyframes shiny-run {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-spin,
+  .globe-terminator,
+  .animate-floaty,
+  .animate-floaty-slow,
+  .animate-ping-soft,
+  .shiny-text { animation: none; }
+}

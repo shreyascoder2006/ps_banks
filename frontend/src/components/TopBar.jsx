@@ -9,7 +9,7 @@ function targetFor(alert) {
   if (alert.ref?.complaintId) return '/complaints';
   if (alert.ref?.customerId) return `/customers/${alert.ref.customerId}`;
   if (alert.ref?.actionId) return '/outreach';
-  return '/';
+  return '/overview';
 }
 
 export default function TopBar({ menuOpen, onToggleMenu }) {
