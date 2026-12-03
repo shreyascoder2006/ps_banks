@@ -106,14 +106,14 @@ export default function SiteFooter() {
         {/* divider + bottom bar */}
         <div className="mt-14 border-t border-white/10 py-6">
           <div className="flex flex-col items-center justify-between gap-4 text-xs text-zinc-500 sm:flex-row">
-            <p>© Bank Pulse 2026 · retention intelligence</p>
+            <p>© Aurus 2026 · retention intelligence</p>
             <p className="flex items-center gap-1.5">
               <Heart className="h-3.5 w-3.5 fill-volt text-volt" />
               Demo data · Not financial advice · Delivery is simulated
             </p>
             <p className="flex items-center gap-2">
               Built with
-              <span className="font-signature text-2xl leading-none text-zinc-300">Bank Pulse</span>
+              <span className="font-signature text-2xl leading-none text-zinc-300">Aurus</span>
             </p>
           </div>
         </div>
@@ -130,9 +130,9 @@ export default function SiteFooter() {
           />
           <p
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-[22%] select-none whitespace-nowrap text-center font-black leading-[0.8] tracking-[-0.05em] text-[#101402]/55 [font-size:12.5vw]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-[22%] select-none whitespace-nowrap text-center font-black leading-[0.8] tracking-[-0.05em] text-[#101402]/55 [font-size:24vw]"
           >
-            BANK PULSE
+            AURUS
           </p>
         </div>
       </div>

@@ -112,7 +112,7 @@ function DashboardMini() {
     <div className="mt-1 overflow-hidden rounded-xl border border-white/10 bg-[#101310]">
       <div className="flex items-center gap-2 border-b border-white/8 px-3 py-2.5">
         <span className="h-1.5 w-1.5 rounded-full bg-volt" />
-        <p className="text-[10px] font-medium text-zinc-400">Bank Pulse · Model health</p>
+        <p className="text-[10px] font-medium text-zinc-400">Aurus · Model health</p>
         <span className="ml-auto rounded-full bg-volt/15 px-2 py-0.5 text-[9px] font-bold text-volt">
           HELD-OUT TEST SET
         </span>

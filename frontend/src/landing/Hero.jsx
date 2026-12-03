@@ -580,7 +580,7 @@ export default function Hero() {
         <header className="relative z-30 flex items-center justify-between px-5 py-4 sm:px-8 xl:px-12 xl:py-5">
           <a href="#home" className="flex items-center gap-2.5">
             <LogoMark />
-            <span className="text-xl font-extrabold tracking-tight text-white">bank pulse</span>
+            <span className="text-xl font-extrabold tracking-tight text-white">AURUS</span>
           </a>
 
           <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md lg:flex">
@@ -686,10 +686,7 @@ export default function Hero() {
             transition={{ duration: 0.7, delay: 0.08 }}
             className="mt-3 text-[clamp(3.4rem,12vw,9rem)] font-black leading-[0.88] tracking-[-0.03em] text-white"
           >
-            BANK{" "}
-            <span className="bg-gradient-to-b from-volt-soft to-volt-deep bg-clip-text text-transparent">
-              PULSE
-            </span>
+            <span className="text-volt">AURUS</span>
           </motion.h1>
 
           <div className="mt-4 max-w-xl">

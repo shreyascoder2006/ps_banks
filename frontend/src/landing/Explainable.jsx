@@ -98,7 +98,7 @@ function DashboardMock() {
               <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
               <p className="ml-3 text-xs font-medium text-zinc-500">
-                Bank Pulse · Customer 360
+                Aurus · Customer 360
               </p>
               <span className="ml-auto rounded-full bg-volt/15 px-2.5 py-1 text-[10px] font-bold text-volt">
                 ILLUSTRATIVE CASE
@@ -165,8 +165,8 @@ function DashboardMock() {
                     ))}
                   </ul>
                   <p className="mt-4 rounded-xl bg-white/[0.04] px-3 py-2 text-[10px] leading-relaxed text-zinc-400">
-                    Why this matters: these are plain-language reasons for one customer. The Churn
-                    Pulse page shows what the model leans on across everyone.
+                    Why this matters: these are plain-language reasons for one customer. The Customer
+                    Retention page shows what the model leans on across everyone.
                   </p>
                 </div>
               </div>
@@ -242,7 +242,7 @@ export default function Explainable() {
             transition={{ duration: 0.6, delay: 0.12 }}
             className="mt-5 text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
-            Bank Pulse scores every customer with a Random Forest trained on the bank-churn dataset,
+            Aurus scores every customer with a Random Forest trained on the bank-churn dataset,
             and says plainly what that score is: a ranking, not a probability. Outcomes are labelled
             observed or simulated, and only observed results feed training and effectiveness
             reports. Nothing is sent without a person's approval.

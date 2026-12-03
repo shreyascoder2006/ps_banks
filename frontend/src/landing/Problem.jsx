@@ -107,7 +107,7 @@ export default function Problem() {
 
           <Cluster
             title="Over-contacting customers pushes them away"
-            desc="Every extra message adds fatigue. Bank Pulse enforces a 7-day cooldown, caps contact at three per 30 days, checks consent, and sends an open complaint to a human channel first."
+            desc="Every extra message adds fatigue. Aurus enforces a 7-day cooldown, caps contact at three per 30 days, checks consent, and sends an open complaint to a human channel first."
             delay={0.1}
           >
             <CountUp to={3} duration={2.2} />
@@ -141,7 +141,7 @@ export default function Problem() {
           </h3>
           <p className="mt-2.5 text-xs leading-relaxed text-zinc-400">
             Without a group that is deliberately not contacted, nobody can say whether outreach
-            worked. Bank Pulse holds out 10%, reports the difference with a confidence interval, and
+            worked. Aurus holds out 10%, reports the difference with a confidence interval, and
             says so plainly when the sample is too small to conclude anything.
           </p>
           <div className="mt-4 font-display text-6xl font-medium tracking-tight text-volt [text-shadow:0_0_36px_rgba(184,241,77,0.35)] sm:text-7xl">

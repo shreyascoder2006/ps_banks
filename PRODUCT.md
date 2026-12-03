@@ -37,7 +37,7 @@ Aurus never presents made-up, derived or fallback data as real, and every risk s
 
 ## Brand Commitments
 
-- Product name: **Aurus** (confirmed). The landing page, its footer and the browser tab title still say "Bank Pulse"; that wording is outdated.
+- Product name: **Aurus** (confirmed); "Bank Pulse" was an earlier name and is no longer used. The landing page sets the wordmark and headline in capitals (AURUS).
 - Voice: plain, honest, specific; say when something is a fallback or estimate.
 
 ## Evidence on Hand

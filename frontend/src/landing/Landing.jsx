@@ -9,7 +9,7 @@ import SiteFooter from './SiteFooter';
 import './landing.css';
 
 /**
- * Public landing page for Bank Pulse, served at "/" and "/welcome".
+ * Public landing page for Aurus, served at "/" and "/welcome".
  * Console CTAs route through DashboardLinkContext directly to the workspace pages
  * (with Overview mounted at "/overview").
  */
@@ -18,7 +18,7 @@ export default function Landing() {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Bank Pulse — Retention intelligence for banks';
+    document.title = 'Aurus — Retention intelligence for banks';
     document.documentElement.classList.add('landing-active');
     return () => {
       document.title = previous;
