@@ -1,136 +1,110 @@
-import { Hash, RefreshCw, ShieldCheck } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { client } from '../api/client';
-import { Spinner } from '../components/Badge';
-import Card from '../components/Card';
-import PageHeader from '../components/PageHeader';
+import { auditStatusLabel } from '../lib/auditStatus';
 import { useEvent } from '../lib/realtime';
 import BlockStrip from '../components/BlockStrip';
+import Card from '../components/Card';
+import PageHeader from '../components/PageHeader';
 
-function StatusPill({ status }) {
-  const map = {
-    stored: 'bg-risk-low/15 text-risk-low border-risk-low/20',
-    ok: 'bg-risk-low/15 text-risk-low border-risk-low/20',
-    not_configured: 'bg-gray-500/15 text-gray-400 border-gray-500/20',
-    error: 'bg-risk-critical/15 text-risk-critical border-risk-critical/20',
-    failed: 'bg-risk-critical/15 text-risk-critical border-risk-critical/20',
-  };
-  return <span className={`badge border ${map[status] || map.not_configured}`}>{status}</span>;
-}
+const TYPES = {
+  churn_intervention: 'Retention action',
+  outreach_triggered: 'Follow-up',
+  complaint_resolved: 'Complaint resolved',
+  regulatory_report: 'Complaint report',
+};
 
 export default function Blockchain() {
   const [description, setDescription] = useState('');
   const [payload, setPayload] = useState('');
   const [result, setResult] = useState(null);
-  const [latest, setLatest] = useState(null);
+  const [records, setRecords] = useState(null);
+  const [blocks, setBlocks] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [fetchingLatest, setFetchingLatest] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  useEvent('audit', () => setRefresh((value) => value + 1));
 
-  const store = async () => {
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const [path, limit, setter] of [
+      ['/blockchain/audit/records', 20, setRecords],
+      ['/blockchain/blocks', 14, setBlocks],
+    ]) {
+      client.get(path, { params: { limit }, signal: controller.signal }).then(({ data }) => {
+        if (!controller.signal.aborted) setter(data);
+      }).catch(() => {
+        if (!controller.signal.aborted) setter({ status: 'error' });
+      });
+    }
+    return () => controller.abort();
+  }, [refresh]);
+
+  const store = async (event) => {
+    event.preventDefault();
     setBusy(true);
     try {
-      const res = await client.post('/blockchain/audit', { record_type: 'churn_intervention', description, payload });
-      setResult(res.data);
+      const { data } = await client.post('/blockchain/audit', { record_type: 'churn_intervention', description, payload });
+      setResult(data);
+      setRefresh((value) => value + 1);
+    } catch {
+      setResult({ status: 'failed' });
     } finally {
       setBusy(false);
     }
   };
 
-  const fetchLatest = async () => {
-    setFetchingLatest(true);
-    try {
-      const res = await client.get('/blockchain/audit/records', { params: { limit: 20 } });
-      setLatest(res.data);
-    } finally {
-      setFetchingLatest(false);
-    }
-  };
-
-  useEffect(() => { fetchLatest(); }, []);
-  useEvent('audit', fetchLatest);
-
   return (
-    <div>
-      <PageHeader
-        icon={ShieldCheck}
-        title="Audit Trail"
-        subtitle="Demo Ganache blockchain — hashes an audit-worthy action (retention call, complaint resolution, forecast snapshot) immutably. RPC URL / contract / private key are server-side only."
-      />
-
-      <Card title="Live chain" className="mb-6" tour="block-strip">
-        <BlockStrip limit={14} />
-      </Card>
-
-      <Card title="Store new audit record" className="mb-6">
-        <div className="space-y-3">
-          <input
-            className="input-field py-2.5"
-            placeholder="Description e.g. 'Retention call made to CUST-15634602'"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-          <textarea
-            className="input-field py-2.5 min-h-[90px] resize-y"
-            placeholder="Payload text to hash (e.g. call notes, resolution summary)"
-            value={payload}
-            onChange={(e) => setPayload(e.target.value)}
-          />
-          <button onClick={store} disabled={busy || !description.trim()} className="btn-primary px-5 py-2 text-sm flex items-center gap-1.5">
-            {busy ? <Spinner size={13} className="text-navy-dark" /> : <Hash size={14} />}
-            Store on chain
-          </button>
-        </div>
-        {result && (
-          <div className="fade-in mt-4 rounded-lg bg-white/[0.03] border border-white/[0.06] p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="kicker">Result</span>
-              <StatusPill status={result.status} />
+    <>
+      <PageHeader title="Audit Trail" subtitle="Audit records store a digital fingerprint so the original details can be checked later." action={
+        <button type="button" className="btn-ghost control" onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={14} aria-hidden="true" />Refresh</button>
+      } />
+      <div className="grid gap-4">
+        <Card title="Audit chain">
+          {blocks?.status === 'ok' ? <BlockStrip data={blocks} /> : (
+            <div role="status">
+              <p className="font-semibold">{blocks ? auditStatusLabel(blocks.status) : 'Checking connection…'}</p>
+              {blocks?.status === 'not_configured' && <p className="mt-1 text-sm text-gray-400">Set up the local demo chain to store and verify audit records.</p>}
             </div>
-            <pre className="text-xs text-gray-400 whitespace-pre-wrap font-mono leading-relaxed">{JSON.stringify(result, null, 2)}</pre>
-          </div>
-        )}
-      </Card>
+          )}
+        </Card>
 
-      <Card
-        title={`On-chain records${latest?.total_records != null ? ` (${latest.total_records})` : ''}`}
-        noPad
-        tour="chain-records"
-        action={
-          <button onClick={fetchLatest} disabled={fetchingLatest} className="btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5">
-            {fetchingLatest ? <Spinner size={12} /> : <RefreshCw size={12} />}
-            Refresh
-          </button>
-        }
-      >
-        {!latest ? (
-          <div className="p-5 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-10" />)}</div>
-        ) : latest.status !== 'ok' ? (
-          <div className="p-5 flex items-center gap-2 text-sm text-gray-400">
-            <StatusPill status={latest.status} /> {latest.detail}
-          </div>
-        ) : latest.records.length === 0 ? (
-          <p className="p-5 text-sm text-gray-500">No records on chain yet. Resolve a complaint or trigger an outreach to write one.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table-modern">
-              <thead>
-                <tr><th>#</th><th>Type</th><th>Description</th><th>Hash</th><th>When</th></tr>
-              </thead>
-              <tbody>
-                {latest.records.map((r) => (
-                  <tr key={r.index}>
-                    <td className="text-gray-500 tabular-nums">{r.index}</td>
-                    <td><span className="badge bg-white/[0.06] text-gray-300">{r.record_type}</span></td>
-                    <td className="text-white">{r.description}</td>
-                    <td className="font-mono text-xs text-gray-500">{r.record_hash.slice(0, 10)}…{r.record_hash.slice(-6)}</td>
-                    <td className="text-gray-400 text-xs whitespace-nowrap">{new Date(r.timestamp * 1000).toLocaleString()}</td>
+        <Card title="Audit records" noPad>
+          {records?.status === 'ok' && records.records.length ? (
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Audit records">
+              <table className="table-modern min-w-[560px]">
+                <thead><tr><th scope="col">Record</th><th scope="col">Type</th><th scope="col">Description</th><th scope="col">Fingerprint</th><th scope="col">Recorded</th></tr></thead>
+                <tbody>{records.records.map((record) => (
+                  <tr key={record.index}>
+                    <td className="tabular-nums text-gray-400">{record.index}</td>
+                    <td>{TYPES[record.record_type] || record.record_type.replaceAll('_', ' ')}</td>
+                    <td>{record.description}</td>
+                    <td className="font-mono text-xs text-gray-400" title={record.record_hash}>{record.record_hash.slice(0, 10)}…{record.record_hash.slice(-6)}</td>
+                    <td className="whitespace-nowrap text-xs text-gray-400">{new Date(record.timestamp * 1000).toLocaleString()}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </div>
+                ))}</tbody>
+              </table>
+            </div>
+          ) : <p className="status-message" role="status">{!records ? 'Loading audit records…' : records.status === 'ok' ? 'No audit records yet.' : 'Records are unavailable until the audit chain is connected.'}</p>}
+        </Card>
+
+        <Card title="Add an audit record">
+          <form onSubmit={store} className="grid max-w-2xl gap-3">
+            <label className="grid gap-1.5 text-sm font-semibold">Description
+              <input className="input-field py-2" value={description} onChange={(event) => setDescription(event.target.value)} required />
+            </label>
+            <label className="grid gap-1.5 text-sm font-semibold">Details to fingerprint
+              <textarea className="input-field min-h-24 resize-y py-2 font-normal" value={payload} onChange={(event) => setPayload(event.target.value)} />
+            </label>
+            <button type="submit" className="btn-primary control justify-self-start" disabled={busy || !description.trim() || blocks?.status !== 'ok'}>{busy ? 'Saving…' : 'Save audit record'}</button>
+          </form>
+          {result && (
+            <div className="mt-4 border-t border-surface-edge pt-4" role="status">
+              <p className="text-sm font-semibold">{auditStatusLabel(result.status)}</p>
+              {result.record_hash && <p className="mt-1 break-all font-mono text-xs text-gray-400">{result.record_hash}</p>}
+            </div>
+          )}
+        </Card>
+      </div>
+    </>
   );
 }

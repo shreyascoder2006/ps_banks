@@ -1,28 +1,20 @@
-import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from 'chart.js';
-import { Activity, AlertTriangle, ArrowUpDown, ChevronLeft, ChevronRight, Gauge, Search, ShieldAlert, TrendingDown, Users, X } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Bar } from 'react-chartjs-2';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { client } from '../api/client';
 import { RiskBadge } from '../components/Badge';
 import Card from '../components/Card';
+import Modal from '../components/Modal';
 import OutreachPanel from '../components/OutreachPanel';
 import PageHeader from '../components/PageHeader';
+import RiskBreakdown from '../components/RiskBreakdown';
 import StatCard from '../components/StatCard';
-import { chartColors } from '../lib/chartTheme';
 import { useDebounce } from '../lib/hooks';
 import { useEvent } from '../lib/realtime';
 
-ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
-
-const RISK_FILTERS = [
-  { value: '', label: 'All' },
-  { value: 'critical', label: 'Critical' },
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
-];
-
+const RISK_FILTERS = ['', 'critical', 'high', 'medium', 'low'];
+const PAGE_SIZE = 25;
+const EVENTS = ['risk_changed', 'balance_moved', 'model_retrained', 'outreach_triggered', 'outreach_outcome'];
 const FEATURE_LABELS = {
   CreditScore: 'Credit score',
   Age: 'Age',
@@ -34,296 +26,352 @@ const FEATURE_LABELS = {
   'Estimated Salary': 'Estimated salary',
   Geography_enc: 'Geography',
   Gender_enc: 'Gender',
+  complaint_count: 'Complaints',
+  outreach_count: 'Follow-ups',
 };
 
-export default function Pulse() {
+function ModelPerformance({ data }) {
+  const { metrics } = data;
+  const features = Object.entries(data.feature_importances).sort((a, b) => b[1] - a[1]);
+  const maxImportance = Math.max(...features.map(([, score]) => score), 0);
+  return (
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div>
+        <h3 className="text-base font-semibold">Random Forest</h3>
+        <p className="mt-1 text-sm text-gray-400">Trained on the labelled bank churn dataset. Performance is measured on the held-out test set.</p>
+        <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
+          <div><dt className="text-gray-400">ROC AUC</dt><dd className="stat-value">{metrics.auc.toFixed(3)}</dd></div>
+          <div><dt className="text-gray-400">Accuracy</dt><dd className="stat-value">{(metrics.accuracy * 100).toFixed(1)}%</dd></div>
+          <div><dt className="text-gray-400">Training records</dt><dd className="text-lg font-semibold tabular-nums">{metrics.n_train.toLocaleString('en-IN')}</dd></div>
+          <div><dt className="text-gray-400">Test records</dt><dd className="text-lg font-semibold tabular-nums">{metrics.n_test.toLocaleString('en-IN')}</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3 className="mb-3 text-sm font-semibold">Feature importance</h3>
+        <dl className="grid gap-2.5">
+          {features.map(([name, score]) => (
+            <div key={name} className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_3.4rem] items-center gap-2">
+              <dt className="text-xs text-gray-300">{FEATURE_LABELS[name] || name}</dt>
+              <dd className="col-span-2 grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-2 text-right text-xs tabular-nums text-gray-400">
+                <span className="h-1.5 overflow-hidden rounded-sm bg-white/10" aria-hidden="true">
+                  <span className="block h-full bg-accent" style={{ width: `${maxImportance ? 100 * score / maxImportance : 0}%` }} />
+                </span>
+                {(score * 100).toFixed(1)}%
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+function RetentionAnalytics() {
+  const [results, setResults] = useState({});
+  const [refresh, setRefresh] = useState(0);
+  useEvent(EVENTS, () => setRefresh((value) => value + 1));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const [key, path] of [
+      ['customers', '/customers/stats'],
+      ['model', '/customers/model/metrics'],
+      ['outcomes', '/outreach/effectiveness'],
+    ]) {
+      client.get(path, { signal: controller.signal }).then(({ data }) => {
+        if (!controller.signal.aborted) setResults((previous) => ({ ...previous, [key]: { data } }));
+      }).catch(() => {
+        if (!controller.signal.aborted) setResults((previous) => ({
+          ...previous, [key]: { ...previous[key], error: true },
+        }));
+      });
+    }
+    return () => controller.abort();
+  }, [refresh]);
+
+  const stats = results.customers?.data;
+  const model = results.model?.data;
+  const outcomes = results.outcomes?.data?.total;
+  const percent = outcomes?.retention_rate == null ? '—' : `${(outcomes.retention_rate * 100).toFixed(0)}%`;
+
+  return (
+    <div className="grid gap-4">
+      {Object.values(results).some((entry) => entry.error) && (
+        <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-gray-300">
+          Some analytics could not be refreshed.
+          <button type="button" className="btn-ghost control" onClick={() => setRefresh((value) => value + 1)}>Retry</button>
+        </div>
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title="Risk distribution">
+          {stats ? <RiskBreakdown counts={stats.byRiskLevel} total={stats.total} /> : <p className="text-sm text-gray-400" role="status">{results.customers?.error ? 'Risk distribution unavailable.' : 'Loading risk distribution…'}</p>}
+        </Card>
+        <Card title="Follow-up outcomes" action={<Link to="/outreach" className="text-link text-sm">View follow-ups</Link>}>
+          {outcomes ? (
+            <dl className="grid grid-cols-2 gap-4 text-sm">
+              {[
+                ['Logged', outcomes.sent], ['Retained', outcomes.retained], ['Churned', outcomes.churned],
+                ['No response', outcomes.no_response], ['Pending', outcomes.pending], ['Retention rate', percent],
+              ].map(([label, value]) => (
+                <div key={label}><dt className="text-gray-400">{label}</dt><dd className="stat-value">{value}</dd></div>
+              ))}
+            </dl>
+          ) : <p className="text-sm text-gray-400" role="status">{results.outcomes?.error ? 'Follow-up outcomes unavailable.' : 'Loading follow-up outcomes…'}</p>}
+        </Card>
+      </div>
+      <Card title="Model performance">
+        {model ? <ModelPerformance data={model} /> : <p className="text-sm text-gray-400" role="status">{results.model?.error ? 'Model details unavailable.' : 'Loading model details…'}</p>}
+      </Card>
+    </div>
+  );
+}
+
+function SortHeading({ field, sort, onSort, children }) {
+  const current = sort.key === field;
+  const Icon = current ? sort.order === 'asc' ? ArrowUp : ArrowDown : ArrowUpDown;
+  return (
+    <th scope="col" aria-sort={current ? sort.order === 'asc' ? 'ascending' : 'descending' : undefined}>
+      <button type="button" onClick={() => onSort(field)} className="inline-flex items-center gap-1.5 whitespace-nowrap py-1 hover:text-accent">
+        {children}<Icon size={13} aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
+
+function QuickView({ customer, onClose }) {
+  return (
+    <Modal title={customer.surname} onClose={onClose}>
+      <p className="mb-4 text-sm text-gray-400">{customer.accountNo} · {customer.branch}</p>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <RiskBadge level={customer.churnRiskLevel}>{customer.churnRiskScore.toFixed(1)}/100 {customer.churnRiskLevel}</RiskBadge>
+        <span className="capitalize text-sm text-gray-400">{customer.segment.replace('_', ' ')}</span>
+      </div>
+      <dl className="mb-5 grid gap-3 text-sm">
+        <div><dt className="font-semibold">Recommended action</dt><dd className="mt-0.5 text-gray-300">{customer.recommendedAction}</dd></div>
+        <div><dt className="font-semibold">Products</dt><dd className="mt-0.5 capitalize text-gray-300">{customer.products.map((item) => item.replaceAll('_', ' ')).join(', ')}</dd></div>
+        <div><dt className="font-semibold">Risk drivers</dt><dd><ul className="mt-1 list-disc space-y-1 pl-4 text-gray-300">{customer.churnDrivers.map((driver) => <li key={driver}>{driver}</li>)}</ul></dd></div>
+      </dl>
+      <div className="border-t border-surface-edge pt-4">
+        <div className="mb-3 flex flex-wrap justify-between gap-2">
+          <h3 className="text-sm font-semibold">Follow-up</h3>
+          <Link to={`/customers/${customer.customerId}`} className="text-link text-sm">Open customer profile</Link>
+        </div>
+        <OutreachPanel customerId={customer.customerId} />
+      </div>
+    </Modal>
+  );
+}
+
+function CustomerList({ branch, onBranchChange }) {
   const [customers, setCustomers] = useState([]);
-  const [riskLevel, setRiskLevel] = useState('');
-  const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState(null);
-  const [q, setQ] = useState('');
-  const [searchParams] = useSearchParams();
-  const [branch, setBranch] = useState(searchParams.get('branch') || '');
   const [branches, setBranches] = useState([]);
+  const [risk, setRisk] = useState('');
+  const [query, setQuery] = useState('');
   const [sort, setSort] = useState({ key: 'risk', order: 'desc' });
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
-  const debouncedQ = useDebounce(q, 250);
-  const PAGE = 25;
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const search = useDebounce(query.trim(), 250);
 
-  useEffect(() => { setPage(0); }, [riskLevel, debouncedQ, branch, sort]);
+  useEvent(EVENTS, () => setRefresh((value) => value + 1));
 
   useEffect(() => {
+    const controller = new AbortController();
+    client.get('/customers/branches', { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) setBranches(data.branches);
+    }).catch(() => { /* The customer list remains available without branch options. */ });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    client.get('/customers', {
+      signal: controller.signal,
+      params: {
+        riskLevel: risk || undefined,
+        q: search || undefined,
+        branch: branch || undefined,
+        sort: sort.key,
+        order: sort.order,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+      },
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setCustomers(data.customers);
+      setTotal(data.total);
+      setError(false);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [risk, search, branch, sort, page, refresh]);
+
+  function resetPage() {
+    setPage(0);
     setLoading(true);
-    client
-      .get('/customers', {
-        params: {
-          ...(riskLevel ? { riskLevel } : {}),
-          ...(debouncedQ ? { q: debouncedQ } : {}),
-          ...(branch ? { branch } : {}),
-          sort: sort.key, order: sort.order, limit: PAGE, offset: page * PAGE,
-        },
-      })
-      .then((res) => { setCustomers(res.data.customers); setTotal(res.data.total); })
-      .finally(() => setLoading(false));
-  }, [riskLevel, debouncedQ, branch, sort, page]);
+  }
 
-  useEffect(() => {
-    client.get('/customers/branches').then((res) => setBranches(res.data.branches));
-  }, []);
+  function changeSort(key) {
+    resetPage();
+    setSort((previous) => ({ key, order: previous.key === key && previous.order === 'desc' ? 'asc' : 'desc' }));
+  }
 
-  const [tick, setTick] = useState(0);
-  useEvent(['risk_changed', 'balance_moved', 'model_retrained', 'outreach_triggered'], () => setTick((t) => t + 1));
-  useEffect(() => {
-    if (tick === 0) return;
-    client.get('/customers', { params: { ...(riskLevel ? { riskLevel } : {}), ...(debouncedQ ? { q: debouncedQ } : {}), ...(branch ? { branch } : {}), sort: sort.key, order: sort.order, limit: PAGE, offset: page * PAGE } })
-      .then((res) => { setCustomers(res.data.customers); setTotal(res.data.total); });
-  }, [tick]);
+  function changePage(next) {
+    setLoading(true);
+    setPage(next);
+  }
 
-  const toggleSort = (key) =>
-    setSort((s) => (s.key === key ? { key, order: s.order === 'desc' ? 'asc' : 'desc' } : { key, order: 'desc' }));
-
-  const SortTh = ({ k, children }) => (
-    <th className="cursor-pointer select-none hover:text-gray-300" onClick={() => toggleSort(k)}>
-      <span className="inline-flex items-center gap-1">
-        {children}
-        {sort.key === k && <ArrowUpDown size={11} className="text-gold" />}
-      </span>
-    </th>
-  );
-
-  useEffect(() => {
-    client.get('/customers/model/metrics').then((res) => setMetrics(res.data));
-  }, []);
-
-  const stats = useMemo(() => {
-    if (!customers.length) return null;
-    const critical = customers.filter((c) => c.churnRiskLevel === 'critical').length;
-    const avgRisk = customers.reduce((s, c) => s + c.churnRiskScore, 0) / customers.length;
-    const atRiskBalance = customers
-      .filter((c) => ['critical', 'high'].includes(c.churnRiskLevel))
-      .reduce((s, c) => s + c.balance, 0);
-    return { critical, avgRisk, atRiskBalance, total: customers.length };
-  }, [customers]);
-
-  const importanceChart = useMemo(() => {
-    if (!metrics) return null;
-    const entries = Object.entries(metrics.feature_importances).sort((a, b) => b[1] - a[1]);
-    return {
-      labels: entries.map(([k]) => FEATURE_LABELS[k] || k),
-      datasets: [{
-        data: entries.map(([, v]) => Math.round(v * 1000) / 10),
-        backgroundColor: chartColors.gold,
-        borderRadius: 4,
-        barThickness: 14,
-      }],
-    };
-  }, [metrics]);
+  const critical = customers.filter((customer) => customer.churnRiskLevel === 'critical').length;
+  const average = customers.length ? customers.reduce((sum, customer) => sum + customer.churnRiskScore, 0) / customers.length : null;
+  const exposed = customers.filter((customer) => ['critical', 'high'].includes(customer.churnRiskLevel)).reduce((sum, customer) => sum + customer.balance, 0);
 
   return (
-    <div>
-      <PageHeader
-        icon={Activity}
-        title="Churn Pulse"
-        subtitle="Live risk scoring from a RandomForestClassifier trained on the bank-churn dataset — not a hardcoded heuristic."
-      />
-
-      <div className="grid grid-cols-4 gap-4 mb-6">
-        <StatCard label="Customers shown" value={stats ? stats.total : '—'} icon={Users} tone="gold" />
-        <StatCard label="Critical risk" value={stats ? stats.critical : '—'} icon={ShieldAlert} tone="red" />
-        <StatCard label="Avg. risk score" value={stats ? `${stats.avgRisk.toFixed(1)}%` : '—'} icon={Gauge} tone="blue" />
-        <StatCard
-          label="Balance at risk"
-          value={stats ? `₹${(stats.atRiskBalance / 100000).toFixed(1)}L` : '—'}
-          sub="critical + high risk"
-          icon={TrendingDown}
-          tone="red"
-        />
-      </div>
-
-      {metrics && (
-        <Card title="Model performance" className="mb-6">
-          <div className="grid grid-cols-2 gap-8">
-            <div>
-              <div className="flex gap-10 mb-5">
-                <div>
-                  <div className="text-2xl font-bold text-gold tabular-nums">{metrics.metrics.auc.toFixed(3)}</div>
-                  <div className="text-xs text-gray-500 mt-0.5">AUC (real held-out test set)</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-white tabular-nums">{(metrics.metrics.accuracy * 100).toFixed(1)}%</div>
-                  <div className="text-xs text-gray-500 mt-0.5">Accuracy</div>
-                </div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-white tabular-nums">{metrics.metrics.n_train}<span className="text-gray-500 text-base"> / {metrics.metrics.n_test}</span></div>
-                <div className="text-xs text-gray-500 mt-0.5">Train / test split (RandomForestClassifier)</div>
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-2">Feature importance</div>
-              <div style={{ height: `${importanceChart.labels.length * 22}px` }}>
-                <Bar
-                  data={importanceChart}
-                  options={{
-                    indexAxis: 'y',
-                    maintainAspectRatio: false,
-                    plugins: {
-                      legend: { display: false },
-                      tooltip: {
-                        backgroundColor: '#111f3d', borderColor: 'rgba(212,175,55,0.2)', borderWidth: 1,
-                        titleColor: '#fff', bodyColor: '#c3c9d6', padding: 8, cornerRadius: 6,
-                        callbacks: { label: (ctx) => `${ctx.raw}% of model decision weight` },
-                      },
-                    },
-                    scales: {
-                      x: { display: false },
-                      y: { grid: { display: false }, border: { display: false }, ticks: { color: chartColors.text, font: { size: 11 } } },
-                    },
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
-        {RISK_FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setRiskLevel(f.value)}
-            className={`btn-chip ${riskLevel === f.value ? 'bg-gold text-navy-dark' : 'bg-white/[0.04] text-gray-400 hover:text-gray-200 hover:bg-white/[0.08]'}`}
-          >
-            {f.label}
-          </button>
-        ))}
-        <div className="ml-auto flex items-center gap-2">
-          <select className="input-field py-1.5 text-xs w-44" value={branch} onChange={(e) => setBranch(e.target.value)}>
-            <option value="">All branches</option>
-            {branches.map((b) => <option key={b.branch} value={b.branch}>{b.branch} · {b.critical} critical</option>)}
-          </select>
-          <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input className="input-field pl-8 py-1.5 text-xs w-56" placeholder="Search surname, account, ID…" value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
+    <>
+      <Card title="Customer risk scores" noPad>
+        <div className="flex flex-wrap items-end gap-3 border-b border-surface-edge px-4 py-3 sm:px-5">
+          <label className="w-full sm:min-w-56 sm:flex-1">
+            <span className="mb-1 block text-xs font-semibold text-gray-400">Search customers</span>
+            <span className="relative block">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+              <input className="input-field pl-8 py-1.5" placeholder="Surname, account number or ID" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} />
+            </span>
+          </label>
+          <label className="min-w-32 flex-1 sm:flex-initial">
+            <span className="mb-1 block text-xs font-semibold text-gray-400">Branch</span>
+            <select className="input-field py-1.5 sm:w-44" value={branch} onChange={(event) => { resetPage(); onBranchChange(event.target.value); }}>
+              <option value="">All branches</option>
+              {branch && !branches.some((item) => item.branch === branch) && <option value={branch}>{branch}</option>}
+              {branches.map((item) => <option key={item.branch} value={item.branch}>{item.branch}</option>)}
+            </select>
+          </label>
+          <label className="min-w-32 flex-1 sm:flex-initial">
+            <span className="mb-1 block text-xs font-semibold text-gray-400">Risk level</span>
+            <select className="input-field py-1.5 sm:w-36" value={risk} onChange={(event) => { resetPage(); setRisk(event.target.value); }}>
+              {RISK_FILTERS.map((level) => <option key={level} value={level}>{level ? level[0].toUpperCase() + level.slice(1) : 'All levels'}</option>)}
+            </select>
+          </label>
         </div>
-      </div>
-
-      <Card
-        title={`Customers (${total.toLocaleString()})`}
-        noPad
-        action={
-          <div className="flex items-center gap-2 text-xs text-gray-500">
-            <span>{page * PAGE + 1}–{Math.min((page + 1) * PAGE, total)} of {total}</span>
-            <button disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="btn-ghost p-1 disabled:opacity-30"><ChevronLeft size={13} /></button>
-            <button disabled={(page + 1) * PAGE >= total} onClick={() => setPage((p) => p + 1)} className="btn-ghost p-1 disabled:opacity-30"><ChevronRight size={13} /></button>
+        {error && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm text-gray-300 sm:px-5" role="status">
+            Customer data could not be refreshed.
+            <button type="button" className="btn-ghost control" onClick={() => setRefresh((value) => value + 1)}>Retry</button>
           </div>
-        }
-      >
+        )}
         {loading ? (
-          <div className="p-5 space-y-2">
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-10" />)}
-          </div>
+          <p className="status-message" role="status">Loading customers…</p>
         ) : customers.length === 0 ? (
-          <p className="p-6 text-sm text-gray-500 text-center">No customers match these filters.</p>
+          !error && <p className="status-message">No customers match these filters.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table-modern">
-              <thead>
-                <tr>
-                  <SortTh k="surname">Customer</SortTh>
-                  <th>Branch</th>
-                  <th>Segment</th>
-                  <SortTh k="risk">Risk</SortTh>
-                  <SortTh k="balance">Balance</SortTh>
-                  <th></th>
-                </tr>
-              </thead>
+          <>
+          <div className="table-scroll hidden sm:block" tabIndex={0} role="region" aria-label="Customer risk scores">
+            <table className="table-modern min-w-[610px]">
+              <thead><tr>
+                <SortHeading field="surname" sort={sort} onSort={changeSort}>Customer</SortHeading>
+                <th scope="col">Branch</th><th scope="col">Segment</th>
+                <SortHeading field="risk" sort={sort} onSort={changeSort}>Risk score</SortHeading>
+                <SortHeading field="balance" sort={sort} onSort={changeSort}>Balance</SortHeading>
+                <th scope="col"><span className="sr-only">Details</span></th>
+              </tr></thead>
               <tbody>
-                {customers.map((c) => (
-                  <tr key={c.customerId}>
-                    <td>
-                      <div className="text-white font-medium">{c.surname}</div>
-                      <div className="text-gray-500 text-xs font-mono">{c.accountNo}</div>
-                    </td>
-                    <td className="text-gray-400">{c.branch}</td>
-                    <td className="text-gray-400 capitalize">{c.segment.replace('_', ' ')}</td>
-                    <td>
-                      <RiskBadge level={c.churnRiskLevel}>{c.churnRiskScore.toFixed(0)}% {c.churnRiskLevel}</RiskBadge>
-                    </td>
-                    <td className="text-gray-300 tabular-nums">₹{c.balance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
-                    <td className="whitespace-nowrap">
-                      <button className="text-gold text-xs font-medium hover:underline mr-3" onClick={() => setSelected(c)}>
-                        Quick view
-                      </button>
-                      <Link to={`/customers/${c.customerId}`} className="text-gray-400 text-xs hover:text-gold">360 →</Link>
-                    </td>
+                {customers.map((customer) => (
+                  <tr key={customer.customerId}>
+                    <td><Link className="text-link" to={`/customers/${customer.customerId}`}>{customer.surname}</Link><div className="text-xs text-gray-500">{customer.accountNo}</div></td>
+                    <td className="text-gray-400">{customer.branch}</td>
+                    <td className="capitalize text-gray-400">{customer.segment.replace('_', ' ')}</td>
+                    <td><RiskBadge level={customer.churnRiskLevel}>{customer.churnRiskScore.toFixed(0)}/100 {customer.churnRiskLevel}</RiskBadge></td>
+                    <td className="whitespace-nowrap text-gray-300 tabular-nums">₹{customer.balance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                    <td><button type="button" className="text-link whitespace-nowrap text-xs" aria-label={`Quick view for ${customer.surname}, ${customer.accountNo}`} onClick={() => setSelected(customer)}>Quick view</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </Card>
-
-      {selected && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 fade-in"
-          onClick={() => setSelected(null)}
-        >
-          <div className="card p-6 w-[480px] max-h-[90vh] overflow-y-auto shadow-glow" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h2 className="text-white font-bold text-lg">{selected.surname}</h2>
-                <p className="text-gray-500 text-xs font-mono">{selected.accountNo} &middot; {selected.branch}</p>
-              </div>
-              <button onClick={() => setSelected(null)} className="text-gray-500 hover:text-white transition-colors">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3 mb-4">
-              <RiskBadge level={selected.churnRiskLevel}>{selected.churnRiskScore.toFixed(1)}% {selected.churnRiskLevel}</RiskBadge>
-              <span className="text-gray-500 text-xs">&middot;</span>
-              <span className="text-gray-400 text-xs capitalize">{selected.segment.replace('_', ' ')}</span>
-            </div>
-
-            <div className="rounded-lg bg-gold/[0.06] border border-gold/10 px-3 py-2.5 mb-4">
-              <div className="text-[11px] text-gold/70 uppercase tracking-wide font-semibold mb-0.5">Recommended action</div>
-              <div className="text-sm text-white">{selected.recommendedAction}</div>
-            </div>
-
-            <div className="text-gray-400 text-xs mb-1.5">Products</div>
-            <div className="flex flex-wrap gap-1.5 mb-4">
-              {selected.products.map((p) => (
-                <span key={p} className="px-2 py-1 rounded-md bg-white/[0.05] text-gray-300 text-xs capitalize">{p.replace('_', ' ')}</span>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-1.5 text-gray-400 text-xs mb-2">
-              <AlertTriangle size={13} /> Risk drivers
-            </div>
-            <ul className="space-y-1.5 mb-4">
-              {selected.churnDrivers.map((d, i) => (
-                <li key={i} className="text-sm text-gray-300 flex gap-2">
-                  <span className="mt-1.5 w-1 h-1 rounded-full bg-risk-high shrink-0" />
-                  {d}
+          <div className="sm:hidden">
+            <label className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-gray-400">
+              Sort by
+              <select className="input-field w-auto py-1" value={`${sort.key}:${sort.order}`} onChange={(event) => {
+                const [key, order] = event.target.value.split(':');
+                resetPage();
+                setSort({ key, order });
+              }}>
+                <option value="risk:desc">Highest risk</option>
+                <option value="risk:asc">Lowest risk</option>
+                <option value="surname:asc">Customer A–Z</option>
+                <option value="surname:desc">Customer Z–A</option>
+                <option value="balance:desc">Highest balance</option>
+                <option value="balance:asc">Lowest balance</option>
+              </select>
+            </label>
+            <ul className="divide-y divide-surface-edge border-t border-surface-edge">
+              {customers.map((customer) => (
+                <li key={customer.customerId} className="grid gap-2 px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <Link className="text-link" to={`/customers/${customer.customerId}`}>{customer.surname}</Link>
+                      <p className="text-xs text-gray-500">{customer.accountNo} · {customer.branch}</p>
+                    </div>
+                    <RiskBadge level={customer.churnRiskLevel}>{customer.churnRiskScore.toFixed(0)}/100 {customer.churnRiskLevel}</RiskBadge>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="capitalize text-xs text-gray-400">{customer.segment.replace('_', ' ')} · ₹{customer.balance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                    <button type="button" className="text-link text-xs" aria-label={`Quick view for ${customer.surname}, ${customer.accountNo}`} onClick={() => setSelected(customer)}>Quick view</button>
+                  </div>
                 </li>
               ))}
             </ul>
-
-            <div className="border-t border-white/[0.06] pt-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="kicker">Predictive outreach</span>
-                <Link to={`/customers/${selected.customerId}`} className="text-xs text-gray-400 hover:text-gold">Full 360 →</Link>
-              </div>
-              <OutreachPanel customerId={selected.customerId} />
-            </div>
+          </div>
+          </>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-edge px-4 py-3 text-sm text-gray-400 sm:px-5">
+          <span>{total ? `${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)} of ${total.toLocaleString('en-IN')}` : '0 customers'}</span>
+          <div className="flex gap-2">
+            <button type="button" className="icon-button disabled:opacity-40" aria-label="Previous page" disabled={page === 0 || loading} onClick={() => changePage(page - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+            <button type="button" className="icon-button disabled:opacity-40" aria-label="Next page" disabled={(page + 1) * PAGE_SIZE >= total || loading} onClick={() => changePage(page + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
+          </div>
+        </div>
+      </Card>
+      {!loading && customers.length > 0 && (
+        <div className="mt-5">
+          <h2 className="mb-2 text-sm font-semibold text-gray-400">Customers on this page</h2>
+          <div className="metrics-grid">
+            <StatCard label="Customers shown" value={customers.length} />
+            <StatCard label="Critical risk" value={critical} tone="red" />
+            <StatCard label="Average risk score" value={`${average.toFixed(1)}/100`} />
+            <StatCard label="High and critical balances" value={`₹${(exposed / 1e5).toFixed(1)} lakh`} />
           </div>
         </div>
       )}
-    </div>
+      {selected && <QuickView customer={selected} onClose={() => setSelected(null)} />}
+    </>
+  );
+}
+
+export default function Pulse() {
+  const [params, setParams] = useSearchParams();
+  const branch = params.get('branch') || '';
+  const analytics = params.get('view') === 'analytics';
+
+  function changeBranch(value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set('branch', value);
+    else next.delete('branch');
+    setParams(next, { replace: true });
+  }
+
+  return (
+    <>
+      <PageHeader title="Customer Retention" />
+      <nav aria-label="Retention views" className="mb-5 flex flex-wrap gap-2 border-b border-surface-edge pb-3">
+        <Link to={branch ? `/pulse?branch=${encodeURIComponent(branch)}` : '/pulse'} aria-current={analytics ? undefined : 'page'} className={`${analytics ? 'btn-ghost' : 'btn-primary'} control`}>Customers</Link>
+        <Link to={branch ? `/pulse?view=analytics&branch=${encodeURIComponent(branch)}` : '/pulse?view=analytics'} aria-current={analytics ? 'page' : undefined} className={`${analytics ? 'btn-primary' : 'btn-ghost'} control`}>Retention Analytics</Link>
+      </nav>
+      {analytics ? <RetentionAnalytics /> : <CustomerList branch={branch} onBranchChange={changeBranch} />}
+    </>
   );
 }

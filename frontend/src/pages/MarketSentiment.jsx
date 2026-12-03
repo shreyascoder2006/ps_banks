@@ -1,4 +1,4 @@
-import { LineChart as LineChartIcon, Newspaper, Search, Sparkles } from 'lucide-react';
+import { LineChart as LineChartIcon, Newspaper, Search } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { client } from '../api/client';
 import { SourceTag } from '../components/Badge';
@@ -14,7 +14,7 @@ const COMPONENT_META = {
 function ScoreRing({ score }) {
   const circumference = 2 * Math.PI * 54;
   const offset = circumference - (score / 100) * circumference;
-  const color = score >= 60 ? '#34d399' : score >= 40 ? '#d4af37' : '#f43f5e';
+  const color = score >= 60 ? '#6bdbad' : score >= 40 ? '#f6c578' : '#ff8b9b';
 
   return (
     <div className="relative w-40 h-40 mx-auto">
@@ -28,7 +28,7 @@ function ScoreRing({ score }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <div className="text-3xl font-bold text-white tabular-nums">{score}</div>
-        <div className="text-[10px] text-gray-500 uppercase tracking-wide mt-0.5">/ 100</div>
+        <div className="text-xs text-gray-500 mt-0.5">/ 100</div>
       </div>
     </div>
   );
@@ -46,9 +46,9 @@ function ComponentRow({ meta, comp }) {
           <span className="text-sm font-medium text-white">{meta.label}</span>
           <SourceTag source={comp.source} />
         </div>
-        <div className="text-xs text-gray-500 mt-0.5 truncate">{comp.detail}</div>
+        <div className="text-xs text-gray-500 mt-0.5 break-words">{comp.detail}</div>
       </div>
-      <div className="text-lg font-bold text-gold tabular-nums shrink-0">{comp.score}</div>
+      <div className="text-lg font-bold text-accent tabular-nums shrink-0">{comp.score}</div>
     </div>
   );
 }
@@ -58,14 +58,22 @@ export default function MarketSentiment() {
   const [headlines, setHeadlines] = useState('');
   const [scored, setScored] = useState(null);
   const [scoring, setScoring] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [scoreFailed, setScoreFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    client.get('/sentiment/market').then((res) => setData(res.data));
-  }, []);
+    const controller = new AbortController();
+    client.get('/sentiment/market', { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) { setData(data); setLoadFailed(false); }
+    }).catch(() => { if (!controller.signal.aborted) setLoadFailed(true); });
+    return () => controller.abort();
+  }, [retry]);
 
   const scoreHeadlines = async (e) => {
     e.preventDefault();
     setScoring(true);
+    setScoreFailed(false);
     try {
       const res = await client.post('/sentiment/headlines', { headlines: headlines.split('\n') });
       setScored(res.data);
@@ -74,6 +82,8 @@ export default function MarketSentiment() {
         const composite = Math.round(((comps.search_interest.score + comps.banking_stocks.score + comps.news_sentiment.score) / 3) * 10) / 10;
         setData({ ...data, components: comps, composite_score: composite });
       }
+    } catch {
+      setScoreFailed(true);
     } finally {
       setScoring(false);
     }
@@ -82,15 +92,15 @@ export default function MarketSentiment() {
   return (
     <div>
       <PageHeader
-        icon={Sparkles}
-        title="Banking Market Sentiment Index"
-        subtitle="Composite of live search interest, bank-stock momentum, and news sentiment — each component tagged live or fallback."
+        title="Market Indicators"
+        subtitle="Search interest, banking stocks, and headline sentiment."
       />
 
       {!data ? (
-        <div className="skeleton h-80" />
+        loadFailed ? <Card title="Market data unavailable"><button type="button" className="btn-ghost control" onClick={() => setRetry((value) => value + 1)}>Retry</button></Card>
+          : <p className="status-message" role="status">Loading market indicators…</p>
       ) : (
-        <div className="grid grid-cols-[280px_1fr] gap-4">
+        <div className="grid md:grid-cols-[minmax(180px,0.7fr)_minmax(0,1.3fr)] gap-4">
           <Card>
             <ScoreRing score={data.composite_score} />
             <p className="text-center text-xs text-gray-500 mt-4">Composite score</p>
@@ -101,26 +111,27 @@ export default function MarketSentiment() {
                 <ComponentRow key={key} meta={COMPONENT_META[key]} comp={comp} />
               ))}
             </div>
-            <div className="px-5 py-3 border-t border-white/[0.05] text-xs text-gray-500">{data.note}</div>
+            <div className="px-5 py-3 border-t border-white/[0.05] text-xs text-gray-500">The default news score uses sample headlines. A fallback label marks unavailable source data.</div>
           </Card>
         </div>
       )}
 
-      <Card title="Score your own headlines (VADER, live)" className="mt-4">
+      <Card title="Score headlines" className="mt-4">
         <form onSubmit={scoreHeadlines} className="space-y-3">
           <textarea
             className="input-field py-2 min-h-[96px] resize-y"
-            placeholder={'One headline per line, e.g.\nRBI cuts repo rate by 25 bps\nMajor bank hit by UPI outage for 6 hours'}
+            aria-label="Headlines to score" placeholder={'One headline per line, e.g.\nRBI cuts repo rate by 25 bps\nMajor bank hit by UPI outage for 6 hours'}
             value={headlines}
             onChange={(e) => setHeadlines(e.target.value)}
           />
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={scoring || !headlines.trim()} className="btn-primary px-4 py-2 text-sm">{scoring ? 'Scoring…' : 'Score headlines'}</button>
-            <span className="text-xs text-gray-500">Replaces the canned news leg above with your input and recomputes the composite.</span>
+            <span className="text-xs text-gray-500">Uses VADER to score your headlines and recalculate the composite.</span>
           </div>
         </form>
+        {scoreFailed && <p className="mt-3 text-sm text-risk-critical" role="alert">The headlines could not be scored. Try again.</p>}
         {scored?.per_headline?.length > 0 && (
-          <div className="mt-4 space-y-1.5 fade-in">
+          <div className="mt-4 space-y-1.5">
             {scored.per_headline.map((h, i) => (
               <div key={i} className="flex items-center gap-3 text-sm">
                 <div className="w-20 h-1.5 rounded-full bg-white/[0.06] overflow-hidden relative">

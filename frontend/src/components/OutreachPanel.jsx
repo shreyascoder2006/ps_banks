@@ -1,108 +1,96 @@
-import { Mail, MessageSquare, Phone, Send, ShieldCheck, Smartphone, Sparkles, UserRound } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { client } from '../api/client';
-import { Spinner } from './Badge';
+import { auditStatusLabel } from '../lib/auditStatus';
+import { SourceTag } from './Badge';
 
-const CHANNEL_ICONS = { rm_visit: UserRound, call: Phone, email: Mail, sms: MessageSquare, in_app: Smartphone };
 const CHANNELS = [
-  { value: 'rm_visit', label: 'RM visit' },
-  { value: 'call', label: 'Call' },
-  { value: 'email', label: 'Email' },
-  { value: 'sms', label: 'SMS' },
-  { value: 'in_app', label: 'In-app' },
+  ['rm_visit', 'Relationship manager visit'],
+  ['call', 'Call'],
+  ['email', 'Email'],
+  ['sms', 'SMS'],
+  ['in_app', 'In-app message'],
 ];
 
 export default function OutreachPanel({ customerId, onTriggered }) {
-  const [rec, setRec] = useState(null);
-  const [channel, setChannel] = useState(null);
+  const [recommendation, setRecommendation] = useState(null);
+  const [channel, setChannel] = useState('');
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const messageId = useId();
 
   const recommend = async () => {
-    setBusy('recommend');
-    setResult(null);
+    setBusy(true);
+    setError('');
     try {
-      const res = await client.get(`/outreach/recommend/${customerId}`);
-      setRec(res.data);
-      setChannel(res.data.channel);
-      setMessage(res.data.message);
+      const { data } = await client.get(`/outreach/recommend/${customerId}`);
+      setRecommendation(data);
+      setChannel(data.channel);
+      setMessage(data.message);
+    } catch {
+      setError('A follow-up suggestion could not be loaded. Try again.');
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
-  const trigger = async () => {
-    setBusy('trigger');
+  const log = async () => {
+    setBusy(true);
+    setError('');
     try {
-      const res = await client.post('/outreach/trigger', { customer_id: customerId, channel, message });
-      setResult(res.data);
-      onTriggered?.(res.data);
+      const { data } = await client.post('/outreach/trigger', { customer_id: customerId, channel, message });
+      setResult(data);
+      onTriggered?.(data);
+    } catch {
+      setError('The follow-up could not be logged. Try again.');
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
-
-  if (!rec) {
-    return (
-      <button onClick={recommend} disabled={!!busy} className="btn-primary w-full py-2 text-sm flex items-center justify-center gap-1.5">
-        {busy === 'recommend' ? <Spinner size={13} className="text-navy-dark" /> : <Sparkles size={14} />}
-        Recommend outreach
-      </button>
-    );
-  }
-
-  const Icon = CHANNEL_ICONS[channel] || Phone;
 
   return (
-    <div className="space-y-3 fade-in">
-      <div>
-        <div className="text-[11px] uppercase tracking-wide text-gray-500 mb-1.5">Why</div>
-        <ul className="space-y-1">
-          {rec.reasons.map((r, i) => (
-            <li key={i} className="text-xs text-gray-300 flex gap-1.5"><span className="text-gold">›</span>{r}</li>
-          ))}
-        </ul>
-      </div>
-
-      <div>
-        <div className="text-[11px] uppercase tracking-wide text-gray-500 mb-1.5">Channel <span className="text-gold normal-case">(recommended: {rec.channelLabel})</span></div>
-        <div className="flex flex-wrap gap-1.5">
-          {CHANNELS.map((c) => (
-            <button
-              key={c.value}
-              onClick={() => setChannel(c.value)}
-              className={`btn-chip ${channel === c.value ? 'bg-gold text-navy-dark' : 'bg-white/[0.04] text-gray-400 hover:text-gray-200'}`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className="text-[11px] uppercase tracking-wide text-gray-500">Message</span>
-          <span className={`badge ${['groq', 'gemini'].includes(rec.messageSource) ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>{rec.messageSource}</span>
-        </div>
-        <textarea className="input-field text-xs py-2 min-h-[110px] resize-y leading-relaxed" value={message} onChange={(e) => setMessage(e.target.value)} />
-        <div className="text-[11px] text-gray-500 mt-1">Offer: {rec.offerType}</div>
-      </div>
-
-      {!result ? (
-        <button onClick={trigger} disabled={!!busy} className="btn-primary w-full py-2 text-sm flex items-center justify-center gap-1.5">
-          {busy === 'trigger' ? <Spinner size={13} className="text-navy-dark" /> : <Icon size={14} />}
-          Trigger via {CHANNELS.find((c) => c.value === channel)?.label}
+    <div className="grid gap-3">
+      {!recommendation ? (
+        <button type="button" onClick={recommend} disabled={busy} className="btn-ghost control justify-self-start">
+          {busy ? 'Loading suggestion…' : 'Suggest a follow-up'}
         </button>
       ) : (
-        <div className={`rounded-lg border p-3 text-xs flex items-start gap-2 ${result.audit?.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
-          <ShieldCheck size={14} className={result.audit?.status === 'stored' ? 'text-risk-low mt-0.5' : 'text-gray-500 mt-0.5'} />
-          <div className="min-w-0">
-            <div className="text-gray-200 font-medium">Outreach #{result.action.id} triggered · audit {result.audit?.status}</div>
-            {result.audit?.tx_hash && <div className="text-gray-500 font-mono truncate">tx {result.audit.tx_hash}</div>}
+        <>
+          <div>
+            <h4 className="mb-1 text-sm font-semibold">Why this channel</h4>
+            <ul className="list-disc space-y-1 pl-4 text-sm text-gray-300">
+              {recommendation.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+            </ul>
           </div>
-        </div>
+          <label className="grid gap-1 text-sm font-semibold">Contact channel
+            <select className="input-field py-1.5 font-normal" value={channel} onChange={(event) => setChannel(event.target.value)} disabled={busy || !!result}>
+              {CHANNELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <div>
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <label htmlFor={messageId} className="text-sm font-semibold">Follow-up notes</label>
+              <SourceTag source={recommendation.messageSource} />
+            </div>
+            <textarea id={messageId} className="input-field min-h-28 resize-y py-2 leading-relaxed" value={message} onChange={(event) => setMessage(event.target.value)} disabled={busy || !!result} />
+            <p className="mt-1 text-xs text-gray-400">Offer · {recommendation.offerType}</p>
+          </div>
+          {result ? (
+            <div className="rounded-md border border-surface-edge px-3 py-2 text-sm" role="status">
+              <p className="font-semibold">Follow-up #{result.action.id} logged.</p>
+              <p className="mt-1 text-xs text-gray-400">{auditStatusLabel(result.audit?.status)}</p>
+              {result.audit?.tx_hash && <p className="mt-1 break-all font-mono text-xs text-gray-400">{result.audit.tx_hash}</p>}
+            </div>
+          ) : (
+            <div>
+              <button type="button" onClick={log} disabled={busy} className="btn-primary control">{busy ? 'Logging…' : 'Log follow-up'}</button>
+              <p className="mt-1.5 text-xs text-gray-400">This saves the action in the follow-up log.</p>
+            </div>
+          )}
+        </>
       )}
+      {error && <p className="text-sm text-risk-critical" role="alert">{error}</p>}
     </div>
   );
 }

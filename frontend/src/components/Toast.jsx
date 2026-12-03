@@ -6,7 +6,7 @@ const ToastContext = createContext(null);
 const TONES = {
   success: { icon: CheckCircle2, cls: 'border-risk-low/30 text-risk-low' },
   error: { icon: AlertTriangle, cls: 'border-risk-critical/30 text-risk-critical' },
-  info: { icon: Info, cls: 'border-gold/30 text-gold' },
+  info: { icon: Info, cls: 'border-accent/30 text-accent' },
 };
 
 export function ToastProvider({ children }) {
@@ -23,14 +23,14 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="fixed bottom-5 right-5 z-[100] space-y-2 w-80">
+      <div className="fixed bottom-4 right-4 z-[100] w-[min(20rem,calc(100vw-2rem))] space-y-2" aria-live="polite" aria-relevant="additions">
         {toasts.map((t) => {
           const { icon: Icon, cls } = TONES[t.tone] || TONES.info;
           return (
-            <div key={t.id} className={`card fade-in px-3.5 py-3 flex items-start gap-2.5 border ${cls} shadow-glow`}>
-              <Icon size={16} className="mt-0.5 shrink-0" />
-              <div className="text-sm text-gray-200 flex-1">{t.message}</div>
-              <button onClick={() => dismiss(t.id)} className="text-gray-500 hover:text-white"><X size={14} /></button>
+            <div key={t.id} className={`card px-3.5 py-3 flex items-start gap-2.5 border ${cls}`}>
+              <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1 break-words text-sm text-gray-300">{t.message}</div>
+              <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(t.id)} className="text-gray-500 hover:text-white"><X size={14} aria-hidden="true" /></button>
             </div>
           );
         })}

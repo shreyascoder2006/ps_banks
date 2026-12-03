@@ -1,7 +1,7 @@
-import { Landmark, Send, Sparkles, User } from 'lucide-react';
+import { Send, Sparkles, User } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { client } from '../api/client';
-import { Spinner } from '../components/Badge';
+import { SourceTag, Spinner } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
 
@@ -15,6 +15,7 @@ export default function Assistant() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const scrollRef = useRef(null);
 
   useEffect(() => {
@@ -29,9 +30,14 @@ export default function Assistant() {
     setMessages(history);
     setInput('');
     setBusy(true);
+    setFailed(false);
     try {
       const res = await client.post('/assistant/query', { query: q, history: messages });
       setMessages([...history, { role: 'assistant', content: res.data.answer, meta: res.data }]);
+    } catch {
+      setMessages(messages);
+      setInput(q);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -40,18 +46,14 @@ export default function Assistant() {
   return (
     <div>
       <PageHeader
-        icon={Sparkles}
-        title="Bank Assistant"
-        subtitle="Merges RBI-policy RAG (grounded in backend/data/docs) with churn/segment/forecast/complaint intent routing."
+        title="Policy Help"
+        subtitle="Ask about RBI policy or find customer retention, forecast, and complaints information."
       />
 
-      <Card noPad className="flex flex-col h-[62vh]">
+      <Card noPad className="flex min-h-[400px] max-h-[68dvh] flex-col">
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
           {messages.length === 0 && (
             <div className="h-full flex flex-col items-center justify-center text-center py-10">
-              <div className="w-12 h-12 rounded-xl bg-gold/10 border border-gold/20 flex items-center justify-center mb-3">
-                <Landmark size={20} className="text-gold" />
-              </div>
               <p className="text-gray-400 text-sm mb-4">Ask about RBI policy, churn risk, segments, forecasts, or complaints.</p>
               <div className="flex flex-col gap-2 w-full max-w-sm">
                 {SUGGESTIONS.map((s) => (
@@ -64,21 +66,21 @@ export default function Assistant() {
           )}
 
           {messages.map((m, i) => (
-            <div key={i} className={`flex gap-2.5 fade-in ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${m.role === 'user' ? 'bg-white/10' : 'bg-gold/15'}`}>
-                {m.role === 'user' ? <User size={13} className="text-gray-300" /> : <Sparkles size={13} className="text-gold" />}
+            <div key={i} className={`flex gap-2.5 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${m.role === 'user' ? 'bg-white/10' : 'bg-accent/15'}`}>
+                {m.role === 'user' ? <User size={13} className="text-gray-300" /> : <Sparkles size={13} className="text-accent" />}
               </div>
-              <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+              <div className={`max-w-[86%] break-words sm:max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                 m.role === 'user'
-                  ? 'bg-gold/[0.12] text-white rounded-tr-sm'
+                  ? 'bg-accent/[0.12] text-white rounded-tr-sm'
                   : 'bg-white/[0.04] text-gray-200 rounded-tl-sm border border-white/[0.05]'
               }`}>
                 {m.content}
                 {m.meta && (
                   <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-white/[0.06]">
                     <span className="badge bg-white/[0.06] text-gray-400">{m.meta.intent}</span>
-                    <span className="badge bg-white/[0.06] text-gray-400">{Math.round(m.meta.confidence * 100)}% confidence</span>
-                    <span className={`badge ${['groq', 'gemini'].includes(m.meta.source) ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>{m.meta.source}</span>
+                    <span className="badge bg-white/[0.06] text-gray-400">{Math.round(m.meta.confidence * 100)}% intent match</span>
+                    <SourceTag source={m.meta.source} />
                   </div>
                 )}
               </div>
@@ -87,24 +89,25 @@ export default function Assistant() {
 
           {busy && (
             <div className="flex gap-2.5">
-              <div className="w-7 h-7 rounded-full bg-gold/15 flex items-center justify-center shrink-0">
-                <Sparkles size={13} className="text-gold" />
+              <div className="w-7 h-7 rounded-full bg-accent/15 flex items-center justify-center shrink-0">
+                <Sparkles size={13} className="text-accent" />
               </div>
               <div className="px-4 py-2.5 rounded-2xl rounded-tl-sm bg-white/[0.04] border border-white/[0.05] flex items-center gap-2">
                 <Spinner size={13} />
-                <span className="text-gray-500 text-xs">Thinking...</span>
+                <span className="text-gray-500 text-xs">Preparing a response…</span>
               </div>
             </div>
           )}
         </div>
 
+        {failed && <p className="px-4 py-2 text-sm text-risk-critical" role="alert">No response was received. Try sending the question again.</p>}
         <form
           onSubmit={(e) => { e.preventDefault(); send(); }}
           className="flex gap-2 p-4 border-t border-white/[0.06]"
         >
           <input
             className="input-field py-2.5"
-            placeholder="Ask about RBI policy, churn risk, segments, forecasts, or complaints..."
+            aria-label="Ask a policy question" placeholder="Ask a question about RBI policy…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />

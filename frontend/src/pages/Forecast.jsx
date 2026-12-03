@@ -1,5 +1,4 @@
 import { CategoryScale, Chart as ChartJS, Filler, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js';
-import { TrendingUp, Wallet } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { client } from '../api/client';
@@ -14,16 +13,26 @@ export default function Forecast() {
   const [data, setData] = useState(null);
   const [periods, setPeriods] = useState(4);
   const [scenario, setScenario] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    client.get('/forecast/growth', { params: { periods } }).then((res) => setData(res.data));
-  }, [periods]);
+    const controller = new AbortController();
+    client.get('/forecast/growth', { params: { periods }, signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) { setData(data); setFailed(false); }
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [periods, retry]);
 
   if (!data) {
     return (
       <div>
-        <PageHeader icon={TrendingUp} title="Customer Growth Forecast" />
-        <div className="skeleton h-80" />
+        <PageHeader title="Growth Forecast" />
+        {failed ? (
+          <Card title="Forecast unavailable">
+            <button type="button" className="btn-ghost control" onClick={() => setRetry((value) => value + 1)}>Retry</button>
+          </Card>
+        ) : <p className="status-message" role="status">Loading forecast…</p>}
       </div>
     );
   }
@@ -47,11 +56,11 @@ export default function Forecast() {
     labels,
     datasets: [
       {
-        label: 'New customers (actual)',
+        label: 'Historical tenure groups',
         data: historyLine,
-        borderColor: chartColors.gold,
-        backgroundColor: 'rgba(212,175,55,0.08)',
-        pointBackgroundColor: chartColors.gold,
+        borderColor: chartColors.accent,
+        backgroundColor: 'rgba(142,216,255,0.08)',
+        pointBackgroundColor: chartColors.accent,
         pointRadius: 3,
         fill: true,
         tension: 0.3,
@@ -82,50 +91,47 @@ export default function Forecast() {
   return (
     <div>
       <PageHeader
-        icon={TrendingUp}
-        title="Customer Growth Forecast"
-        subtitle={`Method: ${data.method}`}
+        title="Growth Forecast"
+        subtitle="Illustrative projections based on annual customer tenure groups."
       />
 
       <div className="grid grid-cols-2 gap-4 mb-6">
         <StatCard
           label="Total balance on book"
           value={`₹${(data.total_balance_current / 10000000).toFixed(2)}Cr`}
-          icon={Wallet}
-          tone="gold"
         />
         <StatCard
           label="Trend slope"
           value={`${data.trend_slope_customers_per_year > 0 ? '+' : ''}${data.trend_slope_customers_per_year}`}
           sub="new customers / year"
-          icon={TrendingUp}
           tone={data.trend_slope_customers_per_year >= 0 ? 'green' : 'red'}
         />
       </div>
 
-      <Card title="Growth trajectory">
-        <div className="grid grid-cols-2 gap-6 mb-4">
+      <Card title="Projected customer growth">
+        {failed && <p className="mb-3 text-sm text-risk-high" role="status">The latest forecast could not be loaded. The chart shows the last available forecast.</p>}
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 mb-4">
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="text-gray-300">Forecast horizon</span>
               <span className="text-white tabular-nums">{periods} yr</span>
             </div>
-            <input type="range" min={1} max={8} step={1} value={periods} onChange={(e) => setPeriods(Number(e.target.value))} className="w-full accent-[#d4af37]" />
+            <input aria-label="Forecast horizon in years" type="range" min={1} max={8} step={1} value={periods} onChange={(e) => setPeriods(Number(e.target.value))} className="w-full accent-accent" />
           </div>
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="text-gray-300">Growth scenario (vs. trend)</span>
               <span className={`tabular-nums ${scenario > 0 ? 'text-risk-low' : scenario < 0 ? 'text-risk-critical' : 'text-white'}`}>{scenario > 0 ? '+' : ''}{scenario}% / yr</span>
             </div>
-            <input type="range" min={-20} max={20} step={1} value={scenario} onChange={(e) => setScenario(Number(e.target.value))} className="w-full accent-[#d4af37]" />
+            <input aria-label="Annual growth scenario adjustment" type="range" min={-20} max={20} step={1} value={scenario} onChange={(e) => setScenario(Number(e.target.value))} className="w-full accent-accent" />
           </div>
         </div>
         <div className="h-72">
           <Line data={chartData} options={baseGridOptions()} />
         </div>
         {scenarioLine && (
-          <div className="mt-3 text-sm text-gray-400 flex items-center gap-2 fade-in">
-            Over {periods} yr: trend <span className="text-white tabular-nums">{Math.round(baseTotal).toLocaleString()}</span> new customers vs. scenario
+          <div className="mt-3 text-sm text-gray-400 flex items-center gap-2">
+            Over {data.forecast.length} yr: trend <span className="text-white tabular-nums">{Math.round(baseTotal).toLocaleString()}</span> new customers vs. scenario
             <span className={`font-semibold tabular-nums ${scenario > 0 ? 'text-risk-low' : 'text-risk-critical'}`}>{scenarioTotal.toLocaleString()}</span>
             ({scenarioTotal - Math.round(baseTotal) > 0 ? '+' : ''}{(scenarioTotal - Math.round(baseTotal)).toLocaleString()})
           </div>

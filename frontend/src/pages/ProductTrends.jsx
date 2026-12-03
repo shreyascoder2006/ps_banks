@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, LineChart, Minus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { client } from '../api/client';
 import Card from '../components/Card';
@@ -13,7 +13,7 @@ const STATUS_META = {
 function Bar({ value, max }) {
   return (
     <div className="w-24 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-      <div className="h-full rounded-full bg-gold/70 transition-all duration-300" style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+      <div className="h-full rounded-full bg-accent/70 transition-all duration-300" style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
     </div>
   );
 }
@@ -22,10 +22,16 @@ export default function ProductTrends() {
   const [data, setData] = useState(null);
   const [maxTenure, setMaxTenure] = useState(3);
   const [geo, setGeo] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    client.get('/trends/products', { params: { max_tenure: maxTenure, ...(geo ? { geography: geo } : {}) } }).then((res) => setData(res.data));
-  }, [maxTenure, geo]);
+    const controller = new AbortController();
+    client.get('/trends/products', { params: { max_tenure: maxTenure, geography: geo || undefined }, signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) { setData(data); setFailed(false); }
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [maxTenure, geo, retry]);
 
   const products = data?.products ?? [];
   const max = Math.max(1, ...products.map((p) => Math.max(p.adoption_rate_new_cohort, p.adoption_rate_established_cohort)));
@@ -33,19 +39,18 @@ export default function ProductTrends() {
   return (
     <div>
       <PageHeader
-        icon={LineChart}
-        title="Product Uptake Trends"
-        subtitle="Real product-holding data compared across newer vs. established customer cohorts — move the threshold to re-cut the cohorts live."
+        title="Product Adoption"
+        subtitle="Compare product adoption across newer and established customers."
       />
 
       <Card className="mb-4">
-        <div className="grid grid-cols-[1fr_auto] gap-6 items-end">
+        <div className="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-6 items-end">
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="text-gray-300">"New" cohort = tenure ≤</span>
               <span className="text-white tabular-nums">{maxTenure} yr</span>
             </div>
-            <input type="range" min={0} max={9} step={1} value={maxTenure} onChange={(e) => setMaxTenure(Number(e.target.value))} className="w-full accent-[#d4af37]" />
+            <input aria-label="Maximum tenure for newer customers" type="range" min={0} max={9} step={1} value={maxTenure} onChange={(e) => setMaxTenure(Number(e.target.value))} className="w-full accent-accent" />
             {data && (
               <div className="text-xs text-gray-500 mt-1">
                 {data.cohorts.new.toLocaleString()} newer vs. {data.cohorts.established.toLocaleString()} established customers
@@ -54,7 +59,7 @@ export default function ProductTrends() {
           </div>
           <div>
             <div className="text-sm text-gray-300 mb-1">Geography</div>
-            <select className="input-field py-1.5 text-xs w-40" value={geo} onChange={(e) => setGeo(e.target.value)}>
+            <select className="input-field py-1.5 text-xs w-40" aria-label="Geography" value={geo} onChange={(e) => setGeo(e.target.value)}>
               <option value="">All</option>
               {(data?.geographies ?? []).map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
@@ -63,10 +68,11 @@ export default function ProductTrends() {
       </Card>
 
       <Card noPad>
+        {failed && <div className="status-message flex flex-wrap items-center gap-3" role="status">Product adoption data could not be refreshed. <button type="button" className="btn-ghost control" onClick={() => setRetry((value) => value + 1)}>Retry</button></div>}
         {!data ? (
-          <div className="p-5 space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-10" />)}</div>
+          !failed && <p className="status-message" role="status">Loading product adoption data…</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Product adoption comparison">
             <table className="table-modern">
               <thead>
                 <tr>

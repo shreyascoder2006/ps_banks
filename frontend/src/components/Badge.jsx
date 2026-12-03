@@ -10,15 +10,16 @@ const RISK_STYLES = {
 export function RiskBadge({ level, children }) {
   return (
     <span className={`badge border ${RISK_STYLES[level] || RISK_STYLES.medium}`}>
-      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
       {children}
     </span>
   );
 }
 
-export function Spinner({ size = 16, className = 'text-gold' }) {
+export function Spinner({ size = 16, className = 'text-accent' }) {
   return (
     <svg
+      aria-hidden="true"
       className={`animate-spin ${className}`}
       width={size}
       height={size}
@@ -31,12 +32,22 @@ export function Spinner({ size = 16, className = 'text-gold' }) {
   );
 }
 
+const SOURCES = {
+  live: 'Live data',
+  fallback: 'Fallback',
+  supplied: 'Provided headlines',
+  authored: 'Reference text',
+  'same-language': 'Original language',
+  'rule-based': 'Rule-based',
+  template: 'Template',
+  groq: 'Groq',
+  gemini: 'Gemini',
+};
+
 export function SourceTag({ source }) {
-  const live = source === 'live';
-  return (
-    <span className={`badge ${live ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${live ? 'bg-risk-low animate-pulse' : 'bg-gray-500'}`} />
-      {source}
-    </span>
-  );
+  if (!source) return null;
+  const isFallback = source.startsWith('fallback');
+  return <span className={`badge ${isFallback ? 'bg-risk-high/10 text-risk-high' : 'bg-white/10 text-gray-300'}`}>
+    {SOURCES[source] || (isFallback ? 'Fallback' : source.replaceAll('-', ' '))}
+  </span>;
 }

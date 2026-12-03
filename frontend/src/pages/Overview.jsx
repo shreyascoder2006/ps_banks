@@ -1,248 +1,176 @@
-import { ArcElement, Chart as ChartJS, Legend, Tooltip } from 'chart.js';
-import {
-  Activity, ArrowRight, CheckCircle2, Inbox, LayoutDashboard, Megaphone, RefreshCw, ShieldAlert, Sparkles, TrendingUp, Users, Wallet,
-} from 'lucide-react';
-import React, { useEffect, useState } from 'react';
-import { useInterval } from '../lib/hooks';
-import { useEvent } from '../lib/realtime';
-import { Doughnut } from 'react-chartjs-2';
+import { ArrowRight, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { client } from '../api/client';
 import { RiskBadge } from '../components/Badge';
+import BranchMap from '../components/BranchMap';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
+import RiskBreakdown from '../components/RiskBreakdown';
 import StatCard from '../components/StatCard';
-import BranchMap from '../components/BranchMap';
-import BlockStrip from '../components/BlockStrip';
-import { chartColors } from '../lib/chartTheme';
+import { useInterval } from '../lib/hooks';
+import { useEvent } from '../lib/realtime';
 
-ChartJS.register(ArcElement, Tooltip, Legend);
-
-const RISK_ORDER = ['critical', 'high', 'medium', 'low'];
 const LIVE_TYPES = ['complaint_logged', 'complaint_status', 'complaint_message', 'outreach_triggered', 'outreach_outcome', 'risk_changed', 'balance_moved', 'model_retrained', 'audit_stored'];
-const RISK_COLORS = { critical: chartColors.red, high: '#f59e0b', medium: chartColors.blue, low: chartColors.green };
+const wholeNumber = new Intl.NumberFormat('en-IN');
+const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short' });
 
-export default function Overview() {
-  const [stats, setStats] = useState(null);
-  const [sentiment, setSentiment] = useState(null);
-  const [forecast, setForecast] = useState(null);
-  const [complaints, setComplaints] = useState(null);
-  const [activity, setActivity] = useState(null);
-  const [lastRefresh, setLastRefresh] = useState(null);
+function inCrore(value) {
+  return `₹${(value / 1e7).toFixed(2)} cr`;
+}
 
-  const loadLive = () => {
-    client.get('/customers/stats').then((res) => setStats(res.data));
-    client.get('/complaints').then((res) => setComplaints(res.data.complaints));
-    client.get('/activity', { params: { limit: 12 } }).then((res) => { setActivity(res.data.events); setLastRefresh(new Date()); });
-  };
+function useSection(path) {
+  const [state, setState] = useState({ data: null, error: false, updatedAt: null });
+  const active = useRef(null);
+  const load = useCallback(async () => {
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    try {
+      const response = await client.get(path, { signal: controller.signal });
+      if (!controller.signal.aborted) setState({ data: response.data, error: false, updatedAt: new Date() });
+    } catch {
+      if (!controller.signal.aborted) setState((previous) => ({ ...previous, error: true }));
+    }
+  }, [path]);
 
   useEffect(() => {
-    loadLive();
-    client.get('/sentiment/market').then((res) => setSentiment(res.data));
-    client.get('/forecast/growth', { params: { periods: 1 } }).then((res) => setForecast(res.data));
-  }, []);
-  useInterval(loadLive, 30000);
-  useEvent(LIVE_TYPES, loadLive);
+    load();
+    return () => active.current?.abort();
+  }, [load]);
+  return [state, load];
+}
 
-  const riskCounts = stats ? RISK_ORDER.map((level) => stats.byRiskLevel[level]) : null;
-  const totalBalance = stats ? stats.totalBalance : null;
-  const criticalCustomers = stats ? stats.watchlist : null;
-  const openComplaints = complaints ? complaints.filter((c) => c.status !== 'resolved').length : null;
+function SectionMessage({ error, loading }) {
+  return <p className="status-message" role="status">{error ? 'Data temporarily unavailable.' : loading}</p>;
+}
+
+function activityDestination(event) {
+  if (event.ref?.complaintId) return '/complaints';
+  if (event.ref?.customerId) return `/customers/${event.ref.customerId}`;
+  return '/outreach';
+}
+
+export default function Overview() {
+  const [customers, refreshCustomers] = useSection('/customers/stats');
+  const [cases, refreshCases] = useSection('/complaints');
+  const [activity, refreshActivity] = useSection('/activity?limit=8');
+  const [sentiment, refreshSentiment] = useSection('/sentiment/market');
+  const [forecast, refreshForecast] = useSection('/forecast/growth?periods=1');
+  const refreshLive = () => {
+    refreshCustomers();
+    refreshCases();
+    refreshActivity();
+  };
+
+  useInterval(refreshLive, 30000);
+  useEvent(LIVE_TYPES, refreshLive);
+
+  const refresh = () => {
+    refreshLive();
+    refreshSentiment();
+    refreshForecast();
+  };
+
+  const stats = customers.data;
+  const openComplaints = cases.data?.complaints.filter((item) => item.status !== 'resolved').length;
+  const composite = sentiment.data?.composite_score;
+  const growth = forecast.data?.trend_slope_customers_per_year;
+  const entries = activity.data?.events;
 
   return (
-    <div>
+    <>
       <PageHeader
-        icon={LayoutDashboard}
         title="Overview"
-        subtitle="Bank-wide health at a glance — churn exposure, book value, sentiment, and open cases."
         action={
-          <button onClick={loadLive} className="btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5">
-            <RefreshCw size={12} /> {lastRefresh ? `Updated ${lastRefresh.toLocaleTimeString()}` : 'Refresh'}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {customers.updatedAt && <span className="text-xs text-gray-500">Updated {time.format(customers.updatedAt)}</span>}
+            <button type="button" onClick={refresh} className="btn-ghost control"><RefreshCw size={14} aria-hidden="true" />Refresh</button>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-4 gap-4 mb-6" data-tour="kpis">
-        <StatCard label="Customers tracked" value={stats ? stats.total.toLocaleString() : '—'} icon={Users} tone="gold" />
-        <StatCard
-          label="Critical risk"
-          value={stats ? stats.byRiskLevel.critical.toLocaleString() : '—'}
-          sub={stats ? `₹${(stats.balanceAtRisk / 10000000).toFixed(2)}Cr at risk` : undefined}
-          icon={ShieldAlert}
-          tone="red"
-        />
-        <StatCard
-          label="Book value"
-          value={totalBalance !== null ? `₹${(totalBalance / 10000000).toFixed(2)}Cr` : '—'}
-          icon={Wallet}
-          tone="gold"
-        />
-        <StatCard label="Open complaints" value={openComplaints !== null ? openComplaints : '—'} icon={Inbox} tone="blue" />
+      <div className="metrics-grid mb-5 sm:mb-7">
+        <StatCard label="Customers at critical risk" value={stats ? wholeNumber.format(stats.byRiskLevel.critical) : '—'} tone="red" />
+        <StatCard label="At-risk customer balances" value={stats ? inCrore(stats.balanceAtRisk) : '—'} sub="High and critical risk" />
+        <StatCard label="Open complaints" value={openComplaints ?? '—'} sub={cases.error ? 'Complaint data unavailable' : undefined} />
+        <StatCard label="Total customer balance" value={stats ? inCrore(stats.totalBalance) : '—'} sub={stats ? `${wholeNumber.format(stats.total)} customers` : undefined} />
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <Card title="Critical watchlist" noPad className="col-span-2" tour="watchlist">
-          {!criticalCustomers ? (
-            <div className="p-5 space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-10" />)}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="table-modern">
-                <thead>
-                  <tr>
-                    <th>Customer</th>
-                    <th>Branch</th>
-                    <th>Risk</th>
-                    <th>Recommended action</th>
-                  </tr>
-                </thead>
+      <div className="overview-grid">
+        <Card title="Customers to review" noPad action={<Link className="text-link inline-flex items-center gap-1.5 text-sm" to="/pulse">View customers <ArrowRight size={14} aria-hidden="true" /></Link>}>
+          {customers.error && <SectionMessage error />}
+          {stats?.watchlist.length > 0 ? (
+            <>
+            <div className="table-scroll hidden sm:block" tabIndex={0} role="region" aria-label="Customers to review">
+              <table className="table-modern min-w-[470px]">
+                <thead><tr><th scope="col">Customer</th><th scope="col">Branch</th><th scope="col">Risk score</th><th scope="col">Recommended action</th></tr></thead>
                 <tbody>
-                  {criticalCustomers.map((c) => (
-                    <tr key={c.customerId}>
-                      <td className="text-white font-medium">{c.surname}</td>
-                      <td className="text-gray-400">{c.branch}</td>
-                      <td><RiskBadge level={c.churnRiskLevel}>{c.churnRiskScore.toFixed(0)}%</RiskBadge></td>
-                      <td className="text-gray-400 text-xs">{c.recommendedAction}</td>
+                  {stats.watchlist.map((customer) => (
+                    <tr key={customer.customerId}>
+                      <td><Link className="text-link" to={`/customers/${customer.customerId}`}>{customer.surname}</Link><div className="text-xs text-gray-500">{customer.accountNo}</div></td>
+                      <td className="text-gray-400">{customer.branch}</td>
+                      <td><RiskBadge level={customer.churnRiskLevel}><span className="whitespace-nowrap tabular-nums">{customer.churnRiskScore.toFixed(0)}/100</span><span className="capitalize">{customer.churnRiskLevel}</span></RiskBadge></td>
+                      <td className="text-gray-300">{customer.recommendedAction}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
-          <Link to="/pulse" className="flex items-center gap-1.5 text-xs text-gold font-medium px-5 py-3 border-t border-white/[0.05] hover:underline w-fit">
-            View full Churn Pulse <ArrowRight size={12} />
-          </Link>
+            <ul className="divide-y divide-surface-edge sm:hidden">
+              {stats.watchlist.map((customer) => (
+                <li key={customer.customerId} className="px-4 py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <Link className="text-link text-sm" to={`/customers/${customer.customerId}`}>{customer.surname}</Link>
+                      <p className="text-xs text-gray-500">{customer.accountNo} · {customer.branch}</p>
+                    </div>
+                    <RiskBadge level={customer.churnRiskLevel}><span className="tabular-nums">{customer.churnRiskScore.toFixed(0)}/100</span><span className="capitalize">{customer.churnRiskLevel}</span></RiskBadge>
+                  </div>
+                  <p className="mt-1.5 text-sm text-gray-300">{customer.recommendedAction}</p>
+                </li>
+              ))}
+            </ul>
+            </>
+          ) : !customers.error && <SectionMessage loading={stats ? 'No scored customers to review.' : 'Loading customers…'} />}
         </Card>
 
         <Card title="Risk distribution">
-          {!riskCounts ? (
-            <div className="skeleton h-40" />
-          ) : (
-            <>
-              <div className="h-36">
-                <Doughnut
-                  data={{
-                    labels: RISK_ORDER,
-                    datasets: [{ data: riskCounts, backgroundColor: RISK_ORDER.map((l) => RISK_COLORS[l]), borderWidth: 0 }],
-                  }}
-                  options={{
-                    maintainAspectRatio: false,
-                    cutout: '68%',
-                    plugins: { legend: { display: false } },
-                  }}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-4">
-                {RISK_ORDER.map((level, i) => (
-                  <div key={level} className="flex items-center gap-1.5 text-xs">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: RISK_COLORS[level] }} />
-                    <span className="text-gray-400 capitalize">{level}</span>
-                    <span className="text-white font-medium ml-auto">{riskCounts[i]}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          {stats ? <RiskBreakdown counts={stats.byRiskLevel} total={stats.total} /> : <p className="text-sm text-gray-400" role="status">{customers.error ? 'Risk distribution unavailable.' : 'Loading risk distribution…'}</p>}
+          {stats && <Link className="text-link mt-5 inline-flex items-center gap-1.5 text-sm" to="/pulse?view=analytics">Retention Analytics <ArrowRight size={14} aria-hidden="true" /></Link>}
         </Card>
       </div>
 
-      <div className="grid grid-cols-3 gap-4 mt-4">
-        <Card title="Branch network · live" className="col-span-2 row-span-3" tour="map">
-          <BranchMap />
-        </Card>
-        <Card title="Market sentiment">
-          {!sentiment ? (
-            <div className="skeleton h-16" />
-          ) : (
-            <Link to="/sentiment" className="flex items-center gap-3 group">
-              <div className="w-11 h-11 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center shrink-0">
-                <Sparkles size={18} className="text-gold" />
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-white tabular-nums">{sentiment.composite_score}<span className="text-sm text-gray-500 font-normal"> / 100</span></div>
-                <div className="text-xs text-gray-500 group-hover:text-gold transition-colors flex items-center gap-1">
-                  View breakdown <ArrowRight size={11} />
-                </div>
-              </div>
-            </Link>
-          )}
-        </Card>
-
-        <Card title="Growth trend">
-          {!forecast ? (
-            <div className="skeleton h-16" />
-          ) : (
-            <Link to="/forecast" className="flex items-center gap-3 group">
-              <div className="w-11 h-11 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center shrink-0">
-                <TrendingUp size={18} className="text-gold" />
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-white tabular-nums">
-                  {forecast.trend_slope_customers_per_year > 0 ? '+' : ''}{forecast.trend_slope_customers_per_year}
-                  <span className="text-sm text-gray-500 font-normal"> /yr</span>
-                </div>
-                <div className="text-xs text-gray-500 group-hover:text-gold transition-colors flex items-center gap-1">
-                  View forecast <ArrowRight size={11} />
-                </div>
-              </div>
-            </Link>
-          )}
-        </Card>
-
-        <Card title="Complaint inbox">
-          {!complaints ? (
-            <div className="skeleton h-16" />
-          ) : (
-            <Link to="/complaints" className="flex items-center gap-3 group">
-              <div className="w-11 h-11 rounded-lg bg-gold/10 border border-gold/20 flex items-center justify-center shrink-0">
-                <Inbox size={18} className="text-gold" />
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-white tabular-nums">{openComplaints}<span className="text-sm text-gray-500 font-normal"> open</span></div>
-                <div className="text-xs text-gray-500 group-hover:text-gold transition-colors flex items-center gap-1">
-                  Go to Resolve <ArrowRight size={11} />
-                </div>
-              </div>
-            </Link>
-          )}
-        </Card>
-      </div>
-
-      <Card title="Audit chain" className="mt-4">
-        <BlockStrip limit={10} />
-      </Card>
-
-      <Card title="Live activity" className="mt-4" noPad tour="activity" action={<span className="text-[11px] text-gray-500 flex items-center gap-1"><Activity size={11} /> auto-refreshes every 30s</span>}>
-        {!activity ? (
-          <div className="p-5 space-y-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton h-8" />)}</div>
-        ) : activity.length === 0 ? (
-          <p className="p-5 text-sm text-gray-500">No activity yet — log a complaint or trigger an outreach.</p>
-        ) : (
-          <ul className="divide-y divide-white/[0.05]">
-            {activity.map((e, i) => {
-              const meta = {
-                complaint_logged: { Icon: Inbox, cls: 'text-risk-medium', to: '/complaints' },
-                complaint_update: { Icon: CheckCircle2, cls: 'text-gray-400', to: '/complaints' },
-                outreach_triggered: { Icon: Megaphone, cls: 'text-gold', to: `/customers/${e.ref.customerId}` },
-                outreach_outcome: { Icon: CheckCircle2, cls: 'text-risk-low', to: '/outreach' },
-              }[e.type] || { Icon: Activity, cls: 'text-gray-400', to: '/' };
-              const Icon = meta.Icon;
-              return (
-                <li key={i}>
-                  <Link to={meta.to} className="flex items-center gap-3 px-5 py-2.5 hover:bg-white/[0.03] transition-colors">
-                    <Icon size={14} className={meta.cls} />
-                    <span className="text-sm text-gray-200 flex-1 truncate">{e.title}</span>
-                    {e.severity && <RiskBadge level={e.severity}>{e.severity}</RiskBadge>}
-                    {e.audit && <span className={`badge ${e.audit === 'stored' ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>chain: {e.audit}</span>}
-                    <span className="text-xs text-gray-500 whitespace-nowrap">{new Date(e.at).toLocaleTimeString()}</span>
+      <div className="overview-grid mt-5 items-start">
+        <Card title="Recent activity" noPad>
+          {entries?.length > 0 ? (
+            <ul className="divide-y divide-surface-edge">
+              {entries.map((event, index) => (
+                <li key={`${event.at}-${event.title}-${index}`}>
+                  <Link className="flex items-start justify-between gap-3 px-4 py-3 text-sm hover:bg-white/[0.05] sm:px-5" to={activityDestination(event)}>
+                    <span>{event.title}</span>
+                    <time className="shrink-0 text-xs text-gray-500" dateTime={event.at}>{time.format(new Date(event.at))}</time>
                   </Link>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-    </div>
+              ))}
+            </ul>
+          ) : <SectionMessage error={activity.error} loading={entries ? 'No recent activity.' : 'Loading activity…'} />}
+        </Card>
+        <Card title="Demo branch map">
+          <BranchMap />
+        </Card>
+      </div>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:gap-5">
+        <Card title="Market indicators" action={<Link className="text-link text-sm" to="/sentiment">View indicators</Link>}>
+          <p className="stat-value">{composite ?? '—'} <span className="text-sm font-normal text-gray-400">/ 100</span></p>
+          <p className="mt-1 text-sm text-gray-400">{sentiment.error ? 'Market data unavailable.' : 'Composite market score'}</p>
+        </Card>
+        <Card title="Growth forecast" action={<Link className="text-link text-sm" to="/forecast">View forecast</Link>}>
+          <p className="stat-value">{growth == null ? '—' : `${growth > 0 ? '+' : ''}${growth}`}</p>
+          <p className="mt-1 text-sm text-gray-400">{forecast.error ? 'Forecast unavailable.' : 'Illustrative change in new customers per year'}</p>
+        </Card>
+      </div>
+    </>
   );
 }

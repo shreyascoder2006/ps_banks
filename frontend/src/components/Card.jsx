@@ -1,15 +1,15 @@
 import React from 'react';
 
-export default function Card({ title, action, children, className = '', noPad = false, tour }) {
+export default function Card({ title, action, children, className = '', noPad = false }) {
   return (
-    <div className={`card ${className}`} data-tour={tour}>
+    <div className={`card min-w-0 ${className}`}>
       {(title || action) && (
-        <div className="flex items-center justify-between px-5 pt-4 pb-1">
-          {title && <h3 className="kicker">{title}</h3>}
+        <div className="card-heading">
+          {title && <h2>{title}</h2>}
           {action}
         </div>
       )}
-      <div className={noPad ? '' : 'p-5'}>{children}</div>
+      <div className={noPad ? '' : 'card-body'}>{children}</div>
     </div>
   );
 }

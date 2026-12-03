@@ -1,5 +1,5 @@
 import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from 'chart.js';
-import { BrainCircuit, CheckCircle2, Megaphone, Send, TrendingUp, XCircle } from 'lucide-react';
+import { BrainCircuit } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
 import { Link } from 'react-router-dom';
@@ -11,6 +11,7 @@ import StatCard from '../components/StatCard';
 import { useToast } from '../components/Toast';
 import { baseGridOptions, chartColors } from '../lib/chartTheme';
 import { useEvent } from '../lib/realtime';
+import { auditStatusLabel } from '../lib/auditStatus';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -26,10 +27,13 @@ export default function Outreach() {
   const [eff, setEff] = useState(null);
   const [busy, setBusy] = useState(null);
   const [retrain, setRetrain] = useState(null);
+  const [failed, setFailed] = useState(false);
 
-  const load = () => {
-    client.get('/outreach/actions').then((res) => setActions(res.data.actions));
-    client.get('/outreach/effectiveness').then((res) => setEff(res.data));
+  const load = async () => {
+    const [log, analytics] = await Promise.allSettled([client.get('/outreach/actions'), client.get('/outreach/effectiveness')]);
+    if (log.status === 'fulfilled') setActions(log.value.data.actions);
+    if (analytics.status === 'fulfilled') setEff(analytics.value.data);
+    setFailed(log.status === 'rejected' || analytics.status === 'rejected');
   };
   useEffect(() => { load(); }, []);
   useEvent(['outreach_triggered', 'outreach_outcome', 'model_retrained'], load);
@@ -38,7 +42,7 @@ export default function Outreach() {
     setBusy(`${id}-${outcome}`);
     try {
       await client.post(`/outreach/${id}/outcome`, { outcome });
-      toast(`Outreach #${id} marked ${outcome.replace('_', ' ')} — feeds the next retrain`, 'success');
+      toast(`Follow-up #${id} marked ${outcome.replace('_', ' ')}.`, 'success');
       load();
     } finally {
       setBusy(null);
@@ -71,42 +75,44 @@ export default function Outreach() {
   return (
     <div>
       <PageHeader
-        icon={Megaphone}
-        title="Predictive Outreach"
-        subtitle="Every action is channel-routed from real signals, hashed on-chain, and its outcome feeds back into the churn model."
+        title="Follow-ups"
+        subtitle="Review logged customer contacts and record their outcomes."
         action={
           <button onClick={doRetrain} disabled={!!busy} className="btn-primary px-4 py-2 text-sm flex items-center gap-1.5">
-            {busy === 'retrain' ? <Spinner size={13} className="text-navy-dark" /> : <BrainCircuit size={14} />}
+            {busy === 'retrain' ? <Spinner size={13} className="text-canvas" /> : <BrainCircuit size={14} />}
             Retrain with feedback
           </button>
         }
       />
 
+      {failed && <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-gray-300" role="status">
+        Some follow-up data could not be refreshed.
+        <button type="button" className="btn-ghost control" onClick={load}>Retry</button>
+      </div>}
+
       {retrain && (
-        <div className="fade-in mb-4 rounded-lg bg-risk-low/[0.06] border border-risk-low/20 px-4 py-3 text-sm text-gray-200 flex items-center gap-3">
+        <div className=" mb-4 rounded-lg bg-risk-low/[0.06] border border-risk-low/20 px-4 py-3 text-sm text-gray-200 flex items-center gap-3">
           <BrainCircuit size={16} className="text-risk-low" />
-          Model retrained with <span className="text-gold font-semibold">{retrain.feedback_rows_used}</span> outcome-labelled customer(s) ·
+          Model retrained with <span className="text-accent font-semibold">{retrain.feedback_rows_used}</span> outcome-labelled customer(s) ·
           AUC {retrain.auc.toFixed(3)} · accuracy {(retrain.accuracy * 100).toFixed(1)}% · {new Date(retrain.trained_at).toLocaleTimeString()}
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-4 mb-6" data-tour="outreach-kpis">
-        <StatCard label="Outreach sent" value={eff ? eff.total.sent : '—'} icon={Send} tone="gold" />
-        <StatCard label="Retained" value={eff ? eff.total.retained : '—'} icon={CheckCircle2} tone="green" />
-        <StatCard label="Churned" value={eff ? eff.total.churned : '—'} icon={XCircle} tone="red" />
+      <div className="metrics-grid gap-4 mb-6">
+        <StatCard label="Follow-ups logged" value={eff ? eff.total.sent : '—'} />
+        <StatCard label="Retained" value={eff ? eff.total.retained : '—'} />
+        <StatCard label="Churned" value={eff ? eff.total.churned : '—'} tone="red" />
         <StatCard
           label="Retention rate"
           value={eff && eff.total.retention_rate != null ? `${(eff.total.retention_rate * 100).toFixed(0)}%` : '—'}
           sub={eff ? `${eff.total.pending} pending outcome` : undefined}
-          icon={TrendingUp}
-          tone="blue"
         />
       </div>
 
-      <div className="grid grid-cols-3 gap-4 mb-4">
-        <Card title="Outcomes by channel" className="col-span-2">
+      <div className="grid lg:grid-cols-3 gap-4 mb-4">
+        <Card title="Outcomes by channel" className="lg:col-span-2">
           {!eff || channels.length === 0 ? (
-            <p className="text-sm text-gray-500 py-8 text-center">No outreach yet — trigger one from a customer's 360 view or the Churn Pulse.</p>
+            <p className="text-sm text-gray-500 py-8 text-center">Log a follow-up from a customer profile to see outcomes here.</p>
           ) : (
             <div className="h-56">
               <Bar data={chart} options={baseGridOptions({ scales: { x: { stacked: true, grid: { color: chartColors.grid }, ticks: { color: chartColors.text } }, y: { stacked: true, grid: { color: chartColors.grid }, ticks: { color: chartColors.text, precision: 0 } } } })} />
@@ -129,30 +135,30 @@ export default function Outreach() {
         </Card>
       </div>
 
-      <Card title={`Outreach log (${actions?.length ?? 0})`} noPad tour="outreach-log">
+      <Card title={`Follow-up log (${actions?.length ?? 0})`} noPad>
         {!actions ? (
           <div className="p-5 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-10" />)}</div>
         ) : actions.length === 0 ? (
-          <p className="p-5 text-sm text-gray-500">No outreach actions logged yet.</p>
+          <p className="p-5 text-sm text-gray-500">No follow-ups logged.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Follow-up log">
             <table className="table-modern">
-              <thead><tr><th>#</th><th>Customer</th><th>Channel</th><th>Risk at trigger</th><th>Audit</th><th>Outcome</th><th>When</th></tr></thead>
+              <thead><tr><th>#</th><th>Customer</th><th>Channel</th><th>Risk at follow-up</th><th>Audit</th><th>Outcome</th><th>When</th></tr></thead>
               <tbody>
                 {actions.map((a) => (
                   <tr key={a.id}>
                     <td className="text-gray-500">{a.id}</td>
-                    <td><Link to={`/customers/${a.customerId}`} className="text-white hover:text-gold">{a.surname || a.customerId}</Link></td>
+                    <td><Link to={`/customers/${a.customerId}`} className="text-white hover:text-accent">{a.surname || a.customerId}</Link></td>
                     <td className="text-gray-300">{a.channelLabel}</td>
-                    <td className="tabular-nums text-gray-300">{a.riskScoreAtTrigger.toFixed(0)}%</td>
-                    <td><span className={`badge ${a.auditStatus === 'stored' ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>{a.auditStatus || 'n/a'}</span></td>
+                    <td className="tabular-nums text-gray-300">{a.riskScoreAtTrigger.toFixed(0)}/100</td>
+                    <td><span className={`badge ${a.auditStatus === 'stored' ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>{auditStatusLabel(a.auditStatus)}</span></td>
                     <td>
                       {a.outcome ? (
                         <span className={`badge ${OUTCOME_STYLES[a.outcome]}`}>{a.outcome.replace('_', ' ')}</span>
                       ) : (
                         <div className="flex gap-1">
                           {['retained', 'churned', 'no_response'].map((o) => (
-                            <button key={o} onClick={() => setOutcome(a.id, o)} disabled={!!busy} className={`btn-chip text-[11px] ${OUTCOME_STYLES[o]} hover:brightness-125`}>
+                            <button key={o} onClick={() => setOutcome(a.id, o)} disabled={!!busy} className={`btn-chip text-xs ${OUTCOME_STYLES[o]} hover:brightness-125`}>
                               {busy === `${a.id}-${o}` ? '…' : o.replace('_', ' ')}
                             </button>
                           ))}

@@ -20,8 +20,8 @@ export default function ExplainBars({ customerId }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">What would move the score</span>
-        <span className="text-[11px] text-gray-500">baseline {data.baselineRisk}%</span>
+        <span className="text-xs text-gray-500 font-semibold">What would move the score</span>
+        <span className="text-xs text-gray-500">baseline {data.baselineRisk}%</span>
       </div>
       {data.contributions.length === 0 ? (
         <p className="text-xs text-gray-500">All actionable features are already at healthy reference values.</p>
@@ -31,7 +31,7 @@ export default function ExplainBars({ customerId }) {
             const reduces = c.delta < 0;
             const w = (Math.abs(c.delta) / max) * 100;
             return (
-              <div key={c.feature} className="grid grid-cols-[150px_1fr_58px] items-center gap-3 text-xs">
+              <div key={c.feature} className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_3rem] items-center gap-3 text-xs">
                 <div className="min-w-0">
                   <div className="text-gray-200 truncate">{c.label}</div>
                   <div className="text-gray-500 truncate">now {fmt(c.feature, c.current)}</div>
@@ -46,7 +46,7 @@ export default function ExplainBars({ customerId }) {
           })}
         </div>
       )}
-      <p className="text-[10px] text-gray-600 mt-2">{data.method}</p>
+      <p className="text-xs text-gray-600 mt-2">{data.method}</p>
     </div>
   );
 }

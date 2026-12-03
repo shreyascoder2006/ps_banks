@@ -1,45 +1,40 @@
 export const chartColors = {
-  gold: '#d4af37',
-  goldLight: '#f0d878',
-  blue: '#38bdf8',
-  green: '#34d399',
-  red: '#f43f5e',
-  grid: 'rgba(255,255,255,0.06)',
-  text: '#8b93a7',
+  accent: '#8ed8ff',
+  accentLight: '#c5ecff',
+  blue: '#78a8f4',
+  green: '#6bdbad',
+  red: '#ff8b9b',
+  amber: '#f6c578',
+  grid: 'rgba(255,255,255,0.1)',
+  surface: '#181a1e',
+  text: '#c3c9d1',
 };
 
 export function baseGridOptions(overrides = {}) {
+  const axis = {
+    grid: { color: chartColors.grid, drawTicks: false },
+    border: { display: false },
+    ticks: { color: chartColors.text, font: { family: 'Rethink Sans Variable', size: 12 } },
+  };
+
   return {
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: {
-        labels: { color: chartColors.text, font: { family: 'Inter', size: 11 }, usePointStyle: true, boxWidth: 6 },
-      },
+      legend: { labels: { color: chartColors.text, font: { family: 'Rethink Sans Variable', size: 12 }, usePointStyle: true, boxWidth: 7 } },
       tooltip: {
-        backgroundColor: '#111f3d',
-        borderColor: 'rgba(212,175,55,0.2)',
+        backgroundColor: chartColors.surface,
+        borderColor: '#48515a',
         borderWidth: 1,
         titleColor: '#fff',
-        bodyColor: '#c3c9d6',
+        bodyColor: '#e0e5eb',
         padding: 10,
-        cornerRadius: 8,
-        titleFont: { family: 'Inter', weight: '600' },
-        bodyFont: { family: 'Inter' },
+        cornerRadius: 5,
+        titleFont: { family: 'Rethink Sans Variable', weight: '600' },
+        bodyFont: { family: 'Rethink Sans Variable' },
       },
     },
-    scales: {
-      x: {
-        grid: { color: chartColors.grid, drawTicks: false },
-        border: { display: false },
-        ticks: { color: chartColors.text, font: { family: 'Inter', size: 11 } },
-      },
-      y: {
-        grid: { color: chartColors.grid, drawTicks: false },
-        border: { display: false },
-        ticks: { color: chartColors.text, font: { family: 'Inter', size: 11 } },
-      },
-    },
+    scales: { x: axis, y: axis },
     ...overrides,
   };
 }

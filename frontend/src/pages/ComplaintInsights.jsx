@@ -1,10 +1,11 @@
 import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js';
-import { ArrowLeft, BarChart3, Clock, Download, FileWarning, ShieldCheck, Smile, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Download, ShieldCheck } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { Bar, Line } from 'react-chartjs-2';
 import { Link } from 'react-router-dom';
 import { client } from '../api/client';
 import { Spinner } from '../components/Badge';
+import { auditStatusLabel } from '../lib/auditStatus';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
 import StatCard from '../components/StatCard';
@@ -12,7 +13,7 @@ import { baseGridOptions, chartColors } from '../lib/chartTheme';
 
 ChartJS.register(BarElement, LineElement, PointElement, CategoryScale, LinearScale, Tooltip);
 
-const SEV_COLORS = { critical: chartColors.red, high: '#f59e0b', medium: chartColors.blue, low: chartColors.green };
+const SEV_COLORS = { critical: chartColors.red, high: '#f6c578', medium: chartColors.blue, low: chartColors.green };
 
 export default function ComplaintInsights() {
   const [t, setT] = useState(null);
@@ -49,38 +50,36 @@ export default function ComplaintInsights() {
 
   return (
     <div>
-      <Link to="/complaints" className="flex items-center gap-1 text-xs text-gray-500 hover:text-gold mb-3"><ArrowLeft size={12} /> Back to inbox</Link>
+      <Link to="/complaints" className="flex items-center gap-1 text-xs text-gray-500 hover:text-accent mb-3"><ArrowLeft size={12} /> Back to inbox</Link>
       <PageHeader
-        icon={BarChart3}
         title="Complaint Insights"
-        subtitle="Trend analysis, root-cause terms mined from real complaint text, and a tamper-evident regulatory export."
         action={
           <button onClick={doExport} disabled={exporting} className="btn-primary px-4 py-2 text-sm flex items-center gap-1.5">
-            {exporting ? <Spinner size={13} className="text-navy-dark" /> : <Download size={14} />} Regulatory export (CSV)
+            {exporting ? <Spinner size={13} className="text-canvas" /> : <Download size={14} />} Download case report (CSV)
           </button>
         }
       />
 
       {exportResult && (
-        <div className={`fade-in mb-4 rounded-lg border px-4 py-3 text-sm flex items-center gap-3 ${exportResult.audit?.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+        <div className={` mb-4 rounded-lg border px-4 py-3 text-sm flex items-center gap-3 ${exportResult.audit?.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
           <ShieldCheck size={16} className={exportResult.audit?.status === 'stored' ? 'text-risk-low' : 'text-gray-500'} />
-          <span className="text-gray-200">Exported <span className="text-gold font-semibold">{exportResult.case_count}</span> reportable case(s) · audit {exportResult.audit?.status}</span>
+          <span className="text-gray-200">Exported <span className="text-accent font-semibold">{exportResult.case_count}</span> reportable case(s) · {auditStatusLabel(exportResult.audit?.status)}</span>
           {exportResult.audit?.tx_hash && <span className="text-gray-500 font-mono text-xs truncate">tx {exportResult.audit.tx_hash}</span>}
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-4 mb-6">
-        <StatCard label="Total complaints" value={t.total} icon={FileWarning} tone="gold" />
-        <StatCard label="SLA breach rate" value={`${(t.sla_breach_rate * 100).toFixed(0)}%`} sub={`${t.sla_breached} breached`} icon={TriangleAlert} tone={t.sla_breached > 0 ? 'red' : 'green'} />
-        <StatCard label="Avg resolution" value={t.avg_resolution_hours != null ? `${t.avg_resolution_hours}h` : '—'} icon={Clock} tone="blue" />
-        <StatCard label="Avg AI sentiment" value={t.avg_ai_sentiment != null ? t.avg_ai_sentiment.toFixed(2) : '—'} sub="0 = very negative, 1 = positive" icon={Smile} tone={t.avg_ai_sentiment != null && t.avg_ai_sentiment < 0.4 ? 'red' : 'green'} />
+      <div className="metrics-grid gap-4 mb-6">
+        <StatCard label="Total complaints" value={t.total} />
+        <StatCard label="SLA breach rate" value={`${(t.sla_breach_rate * 100).toFixed(0)}%`} sub={`${t.sla_breached} breached`} tone={t.sla_breached > 0 ? 'red' : 'green'} />
+        <StatCard label="Avg resolution" value={t.avg_resolution_hours != null ? `${t.avg_resolution_hours}h` : '—'} />
+        <StatCard label="Avg AI sentiment" value={t.avg_ai_sentiment != null ? t.avg_ai_sentiment.toFixed(2) : '—'} sub="0 = very negative, 1 = positive" tone={t.avg_ai_sentiment != null && t.avg_ai_sentiment < 0.4 ? 'red' : 'green'} />
       </div>
 
-      <div className="grid grid-cols-3 gap-4 mb-4">
-        <Card title="Volume by category" className="col-span-2">
+      <div className="grid md:grid-cols-3 gap-4 mb-4">
+        <Card title="Volume by category" className="md:col-span-2">
           <div className="h-56">
             <Bar
-              data={{ labels: cats.map(([k]) => k), datasets: [{ data: cats.map(([, v]) => v), backgroundColor: chartColors.gold, borderRadius: 4, maxBarThickness: 40 }] }}
+              data={{ labels: cats.map(([k]) => k), datasets: [{ data: cats.map(([, v]) => v), backgroundColor: chartColors.accent, borderRadius: 4, maxBarThickness: 40 }] }}
               options={baseGridOptions({ plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: chartColors.text } }, y: { grid: { color: chartColors.grid }, ticks: { color: chartColors.text, precision: 0 } } } })}
             />
           </div>
@@ -99,7 +98,7 @@ export default function ComplaintInsights() {
             })}
           </div>
           <div className="mt-4 pt-3 border-t border-white/[0.05]">
-            <div className="text-[11px] uppercase tracking-wide text-gray-500 mb-1.5">By channel</div>
+            <div className="text-xs text-gray-500 mb-1.5">By channel</div>
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(t.by_channel).map(([k, v]) => <span key={k} className="badge bg-white/[0.06] text-gray-300 capitalize">{k} · {v}</span>)}
             </div>
@@ -107,7 +106,7 @@ export default function ComplaintInsights() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid md:grid-cols-3 gap-4">
         <Card title="Weekly volume">
           <div className="h-40">
             <Line
@@ -116,20 +115,20 @@ export default function ComplaintInsights() {
             />
           </div>
         </Card>
-        <Card title="Root-cause terms (TF-IDF per category)" className="col-span-2">
+        <Card title="Common terms by category" className="md:col-span-2">
           <div className="space-y-2.5">
             {Object.entries(t.root_cause_terms).map(([cat, terms]) => (
               <div key={cat} className="flex items-start gap-3">
                 <span className="text-xs text-gray-400 w-32 shrink-0 pt-0.5">{cat}</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {terms.map((term) => <span key={term} className="badge bg-gold/10 text-gold border border-gold/15">{term}</span>)}
+                  {terms.map((term) => <span key={term} className="badge bg-accent/10 text-accent border border-accent/15">{term}</span>)}
                 </div>
               </div>
             ))}
           </div>
           <div className="mt-4 pt-3 border-t border-white/[0.05]">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] uppercase tracking-wide text-gray-500">Root-cause narrative</span>
+              <span className="text-xs text-gray-500">Summary of recurring issues</span>
               <span className={`badge ${['groq', 'gemini'].includes(t.narrative.source) ? 'bg-risk-low/15 text-risk-low' : 'bg-gray-500/15 text-gray-400'}`}>{t.narrative.source}</span>
             </div>
             <p className="text-sm text-gray-300 leading-relaxed">{t.narrative.text}</p>

@@ -3,26 +3,18 @@ module.exports = {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      screens: { xs: '400px' },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: ['"Rethink Sans Variable"', 'system-ui', 'sans-serif'],
+        serif: ['"STIX Two Text Variable"', 'Georgia', 'serif'],
+        mono: ['ui-monospace', 'Consolas', 'monospace'],
       },
       colors: {
-        navy: { DEFAULT: '#0a1428', light: '#111f3d', dark: '#050b17', surface: '#0f1c36' },
-        gold: { DEFAULT: '#d4af37', light: '#f0d878', dim: '#a68a2e' },
-        risk: {
-          critical: '#f43f5e',
-          high: '#f59e0b',
-          medium: '#38bdf8',
-          low: '#34d399',
-        },
-      },
-      boxShadow: {
-        card: '0 1px 2px rgba(0,0,0,0.4), 0 8px 24px -8px rgba(0,0,0,0.5)',
-        glow: '0 0 0 1px rgba(212,175,55,0.15), 0 8px 30px -8px rgba(212,175,55,0.25)',
-      },
-      backgroundImage: {
-        'radial-fade': 'radial-gradient(circle at 20% 0%, rgba(212,175,55,0.08), transparent 40%)',
+        canvas: '#080809',
+        surface: { DEFAULT: '#121315', raised: '#1a1d21', edge: '#34383e' },
+        accent: { DEFAULT: '#8ed8ff', light: '#c5ecff' },
+        gray: { 300: '#e1e5ea', 400: '#c1c8d0', 500: '#aab3bf', 600: '#8d97a5' },
+        risk: { critical: '#ff8b9b', high: '#f6c578', medium: '#9fc4fa', low: '#6bdbad' },
       },
     },
   },
