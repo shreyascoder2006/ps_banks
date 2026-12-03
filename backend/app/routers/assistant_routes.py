@@ -1,8 +1,9 @@
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from ..services import stt
 from ..services.multilingual import GLOSSARY, LANGUAGES, PROCESS_GUIDES, guide, summarize, translate
 from ..services.policy_assistant import answer_query
 
@@ -72,3 +73,24 @@ def get_guide(guide_id: str, lang: str = "en-IN"):
 @router.post("/summary")
 def post_summary(body: SummaryRequest):
     return summarize([t.model_dump() for t in body.turns], body.customer_lang, body.staff_lang)
+
+
+@router.post("/transcribe")
+def post_transcribe(file: UploadFile = File(...), lang: str = Form("en-IN")):
+    """Speech-to-text fallback for the voice buttons, used when the browser's own
+    recogniser returns nothing. Body: multipart/form-data with `file` (one recorded
+    utterance, e.g. audio/webm) and `lang` (BCP-47 such as hi-IN, or "auto").
+    Errors carry {code, message, attempts} in `detail`."""
+    # A sync endpoint runs in the threadpool, so the slow CPU transcription
+    # never blocks the event loop (and the WebSocket feed with it).
+    data = file.file.read(stt.MAX_AUDIO_BYTES + 1)
+    try:
+        return stt.transcribe(data, file.content_type or "", file.filename or "speech.webm", lang)
+    except stt.STTError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from None
+
+
+@router.get("/transcribe/status")
+def transcribe_status():
+    """Which speech-to-text engines the server would use, in order."""
+    return stt.status()

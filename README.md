@@ -61,6 +61,12 @@ uvicorn app.main:app --reload --port 8000
 
 There is no login: the console opens straight to the Overview.
 
+Voice input works without any key: when the browser's speech recognition returns
+nothing, the recording is transcribed on the server by an offline Whisper model
+(`faster-whisper`, installed by `requirements.txt`; the ~140 MB model downloads on
+the first voice fallback). Tests: `pip install -r requirements-dev.txt` then
+`python -m pytest`.
+
 ### Frontend
 
 ```bash

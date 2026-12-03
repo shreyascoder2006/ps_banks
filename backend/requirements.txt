@@ -13,3 +13,9 @@ pytrends
 yfinance
 vaderSentiment
 python-dotenv
+# Offline speech-to-text fallback for the voice buttons (POST /assistant/transcribe).
+# Wheels exist for Python 3.9-3.13 on Windows, macOS and Linux; the model itself
+# (~140 MB) downloads on first use. Optional: the endpoint reports clearly without it.
+faster-whisper>=1.1,<2
+# faster-whisper 1.2.x calls av.open(..., metadata_errors=...), which PyAV 19 removed.
+av>=11,<19

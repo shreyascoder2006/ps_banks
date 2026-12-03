@@ -52,7 +52,9 @@ client.defaults.adapter = async (config) => {
     try {
       return await baseAdapter(config);
     } finally {
-      invalidateApiCache(); // something changed on the server (or might have)
+      // Something changed on the server (or might have). Read-only POSTs such as
+      // speech transcription opt out with `{ invalidate: false }`.
+      if (config.invalidate !== false) invalidateApiCache();
     }
   }
   if (config.cache === false) return baseAdapter(config);

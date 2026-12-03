@@ -49,12 +49,15 @@ def _warm_caches() -> None:
     from .services.complaint_insights import trends
     from .services.market_sentiment import get_market_sentiment_index
     from .services.segmentation import compute_segments
+    from .services.stt import warm_local_model
 
     def complaint_trends():
         with session_scope() as session:
             trends(session)
 
-    for warm in (score_all_customers, compute_segments, complaint_trends, get_market_sentiment_index):
+    # warm_local_model only loads an already-downloaded offline speech model, and
+    # only when no cloud speech-to-text key is set.
+    for warm in (score_all_customers, compute_segments, complaint_trends, get_market_sentiment_index, warm_local_model):
         try:
             warm()
         except Exception:  # warming is an optimisation only

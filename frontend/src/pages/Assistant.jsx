@@ -1,9 +1,13 @@
-import { Send, Sparkles, User } from 'lucide-react';
+import { Mic, MicOff, Send, Sparkles, User, Volume2, VolumeX } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { client } from '../api/client';
 import { SourceTag, Spinner } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
+import { useToast } from '../components/Toast';
+import VoiceMeter from '../components/VoiceMeter';
+import { canSpeak, guessLang, speak, stopSpeaking } from '../lib/speech';
+import { useVoiceInput } from '../lib/useVoiceInput';
 
 const SUGGESTIONS = [
   'What is the RBI zero-liability rule?',
@@ -11,18 +15,31 @@ const SUGGESTIONS = [
   'How does RFM segmentation work here?',
 ];
 
+const VOICE_LANGS = [
+  { code: 'en-IN', label: 'English' },
+  { code: 'hi-IN', label: 'Hindi' },
+];
+
 export default function Assistant() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [voiceLang, setVoiceLang] = useState('en-IN');
+  const [voiceReply, setVoiceReply] = useState(true);
   const scrollRef = useRef(null);
+  const toast = useToast();
+  const voice = useVoiceInput({
+    onResult: (text) => send(text, { spoken: true }),
+    onError: (err) => toast(err.message, err.severity),
+  });
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, busy]);
 
-  const send = async (text) => {
+  // Spoken questions get spoken answers (when "Voice reply" is on).
+  const send = async (text, { spoken = false } = {}) => {
     const q = (text ?? input).trim();
     if (!q) return;
     const userMsg = { role: 'user', content: q };
@@ -34,6 +51,7 @@ export default function Assistant() {
     try {
       const res = await client.post('/assistant/query', { query: q, history: messages });
       setMessages([...history, { role: 'assistant', content: res.data.answer, meta: res.data }]);
+      if (spoken && voiceReply) speak(res.data.answer, guessLang(res.data.answer, voiceLang));
     } catch {
       setMessages(messages);
       setInput(q);
@@ -48,6 +66,16 @@ export default function Assistant() {
       <PageHeader
         title="Policy Help"
         subtitle="Ask about RBI policy or find customer retention, forecast, and complaints information."
+        action={canSpeak() && (
+          <button
+            type="button"
+            onClick={() => { if (voiceReply) stopSpeaking(); setVoiceReply((v) => !v); }}
+            aria-pressed={voiceReply}
+            className={`btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 ${voiceReply ? 'text-accent' : 'text-gray-500'}`}
+          >
+            {voiceReply ? <Volume2 size={13} /> : <VolumeX size={13} />} Voice reply {voiceReply ? 'on' : 'off'}
+          </button>
+        )}
       />
 
       <Card noPad className="flex min-h-[400px] max-h-[68dvh] flex-col">
@@ -77,10 +105,15 @@ export default function Assistant() {
               }`}>
                 {m.content}
                 {m.meta && (
-                  <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-white/[0.06]">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-white/[0.06]">
                     <span className="badge bg-white/[0.06] text-gray-400">{m.meta.intent}</span>
                     <span className="badge bg-white/[0.06] text-gray-400">{Math.round(m.meta.confidence * 100)}% intent match</span>
                     <SourceTag source={m.meta.source} />
+                    {canSpeak() && (
+                      <button type="button" onClick={() => speak(m.content, guessLang(m.content, voiceLang))} className="ml-auto text-gray-500 hover:text-accent" aria-label="Read answer aloud">
+                        <Volume2 size={13} />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -101,16 +134,42 @@ export default function Assistant() {
         </div>
 
         {failed && <p className="px-4 py-2 text-sm text-risk-critical" role="alert">No response was received. Try sending the question again.</p>}
+        <VoiceMeter voice={voice} className="mx-4 mt-3" />
         <form
           onSubmit={(e) => { e.preventDefault(); send(); }}
-          className="flex gap-2 p-4 border-t border-white/[0.06]"
+          className="flex flex-wrap gap-2 p-4 border-t border-white/[0.06] sm:flex-nowrap"
         >
           <input
-            className="input-field py-2.5"
+            className="input-field py-2.5 min-w-0 flex-1 basis-full sm:basis-auto"
             aria-label="Ask a policy question" placeholder="Ask a question about RBI policy…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
+          {voice.support.available && (
+            <>
+              <select
+                className="input-field w-auto py-2 text-xs"
+                aria-label="Voice language"
+                value={voiceLang}
+                disabled={voice.active}
+                onChange={(e) => setVoiceLang(e.target.value)}
+              >
+                {VOICE_LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+              </select>
+              <button
+                type="button"
+                onClick={() => voice.toggle(voiceLang, 'assistant')}
+                disabled={busy || (voice.active && voice.state !== 'listening')}
+                aria-pressed={voice.active}
+                aria-label={voice.active ? 'Stop and send voice question' : 'Ask by voice'}
+                title={voice.active ? 'Stop & send' : 'Ask by voice'}
+                data-mic="assistant"
+                className={`px-3 flex items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${voice.active ? 'border-risk-critical/40 bg-risk-critical/15 text-risk-critical' : 'border-gray-600/70 bg-surface text-gray-300 hover:border-accent/50 hover:text-accent'}`}
+              >
+                {voice.state === 'transcribing' ? <Spinner size={14} className="text-risk-critical" /> : voice.active ? <MicOff size={15} /> : <Mic size={15} />}
+              </button>
+            </>
+          )}
           <button type="submit" disabled={busy || !input.trim()} className="btn-primary px-4 flex items-center gap-1.5 text-sm">
             <Send size={14} /> Send
           </button>

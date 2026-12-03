@@ -15,6 +15,12 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
+# Server-side speech-to-text fallback for the voice buttons (services/stt.py).
+# With no cloud key, an offline faster-whisper model transcribes on the CPU:
+# "tiny" (~75 MB, fastest), "base" (~140 MB, much better for Indian languages), "small" (~460 MB).
+STT_LOCAL_MODEL = os.getenv("STT_LOCAL_MODEL", "base")
+STT_LOCAL_ENABLED = os.getenv("STT_LOCAL_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+
 GANACHE_RPC_URL = os.getenv("GANACHE_RPC_URL", "http://127.0.0.1:7545")
 GANACHE_PRIVATE_KEY = os.getenv("GANACHE_PRIVATE_KEY", "")
 AUDIT_CONTRACT_ADDRESS = os.getenv("AUDIT_CONTRACT_ADDRESS", "")

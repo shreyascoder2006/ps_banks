@@ -5,20 +5,9 @@ import { SourceTag, Spinner } from '../components/Badge';
 import Card from '../components/Card';
 import PageHeader from '../components/PageHeader';
 import { useToast } from '../components/Toast';
-
-const Recognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-
-function speak(text, lang, enabled) {
-  if (!enabled || !('speechSynthesis' in window) || !text) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  const voices = window.speechSynthesis.getVoices();
-  const match = voices.find((v) => v.lang === lang) || voices.find((v) => v.lang.startsWith(lang.split('-')[0]));
-  if (match) u.voice = match;
-  u.rate = 0.95;
-  window.speechSynthesis.speak(u);
-}
+import VoiceMeter from '../components/VoiceMeter';
+import { canSpeak, speak } from '../lib/speech';
+import { useVoiceInput } from '../lib/useVoiceInput';
 
 export default function FrontlineAssist() {
   const toast = useToast();
@@ -26,8 +15,6 @@ export default function FrontlineAssist() {
   const [customerLang, setCustomerLang] = useState('hi-IN');
   const [staffLang, setStaffLang] = useState('en-IN');
   const [turns, setTurns] = useState([]);
-  const [listening, setListening] = useState(null); // 'customer' | 'staff' | null
-  const [interim, setInterim] = useState('');
   const [typed, setTyped] = useState('');
   const [typedAs, setTypedAs] = useState('customer');
   const [busy, setBusy] = useState(false);
@@ -37,13 +24,18 @@ export default function FrontlineAssist() {
   const [guideStaff, setGuideStaff] = useState(null);
   const [guideCust, setGuideCust] = useState(null);
   const [summary, setSummary] = useState(null);
-  const recRef = useRef(null);
   const logRef = useRef(null);
+  const voice = useVoiceInput({
+    onResult: (text, { id }) => addTurn(id, text),
+    onError: (err) => toast(err.message, err.severity),
+  });
+  const listening = voice.active ? voice.activeId : null; // 'customer' | 'staff' | null
+  const interim = voice.interim;
 
   useEffect(() => {
     client.get('/assistant/languages').then((res) => setLanguages(res.data.languages));
     client.get('/assistant/guides').then((res) => setGuides(res.data.guides));
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+    if (canSpeak()) window.speechSynthesis.getVoices();
   }, []);
 
   useEffect(() => {
@@ -65,7 +57,7 @@ export default function FrontlineAssist() {
       const res = await client.post('/assistant/translate', { text, source_lang: from, target_lang: to, speaker });
       const turn = { id: Date.now(), speaker, original: text, translated: res.data.translation, from, to, source: res.data.source, at: new Date() };
       setTurns((t) => [...t, turn]);
-      speak(res.data.translation, to, tts);
+      if (tts) speak(res.data.translation, to);
       if (res.data.source.startsWith('fallback')) toast('Translation unavailable (no LLM key) - showing original text', 'info');
     } catch (err) {
       toast(err.response?.data?.detail || 'Translation failed', 'error');
@@ -74,31 +66,7 @@ export default function FrontlineAssist() {
     }
   };
 
-  const startListening = (speaker) => {
-    if (!Recognition) { toast('Speech recognition is not available in this browser - use the text box below.', 'info'); return; }
-    if (listening) { recRef.current?.stop(); return; }
-    const rec = new Recognition();
-    rec.lang = speaker === 'customer' ? customerLang : staffLang;
-    rec.interimResults = true;
-    rec.continuous = false;
-    let finalText = '';
-    rec.onresult = (e) => {
-      let interimText = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript; else interimText += r[0].transcript;
-      }
-      setInterim(interimText);
-    };
-    rec.onerror = (e) => { toast(`Mic error: ${e.error}`, 'error'); setListening(null); setInterim(''); };
-    rec.onend = () => {
-      setListening(null); setInterim('');
-      if (finalText.trim()) addTurn(speaker, finalText.trim());
-    };
-    recRef.current = rec;
-    setListening(speaker);
-    rec.start();
-  };
+  const startListening = (speaker) => voice.toggle(speaker === 'customer' ? customerLang : staffLang, speaker);
 
   const submitTyped = (e) => {
     e.preventDefault();
@@ -158,7 +126,7 @@ export default function FrontlineAssist() {
               <div className="h-full flex flex-col items-center justify-center text-center text-gray-500">
                 <Mic size={26} className="mb-2 opacity-40" />
                 <p className="text-sm">Tap a mic below, or type. Each turn is translated and spoken in the other person's language.</p>
-                {!Recognition && <p className="text-xs text-gray-600 mt-2">Speech recognition isn't available in this browser; typed input still works end-to-end.</p>}
+                {!voice.support.available && <p className="text-xs text-gray-600 mt-2">Voice input isn't available in this browser; typed input still works end-to-end.</p>}
               </div>
             )}
             {turns.map((t) => (
@@ -170,7 +138,7 @@ export default function FrontlineAssist() {
                   <div className="text-sm text-gray-300">{t.original}</div>
                   <div className="text-sm text-white font-medium mt-1 flex items-start gap-2">
                     <span className="flex-1">{t.translated}</span>
-                    <button onClick={() => speak(t.translated, t.to, true)} className="text-gray-500 hover:text-accent shrink-0" aria-label="Play translation"><Volume2 size={13} /></button>
+                    <button onClick={() => speak(t.translated, t.to)} className="text-gray-500 hover:text-accent shrink-0" aria-label="Play translation"><Volume2 size={13} /></button>
                   </div>
                 </div>
               </div>
@@ -179,13 +147,31 @@ export default function FrontlineAssist() {
           </div>
 
           <div className="border-t border-white/[0.06] p-4 space-y-3">
+            <VoiceMeter voice={voice} showInterim={false} />
             <div className="grid gap-2 xs:grid-cols-2">
-              <button onClick={() => startListening('customer')} disabled={busy || (listening && listening !== 'customer')} className={`py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 border transition-all ${listening === 'customer' ? 'bg-risk-critical/15 border-risk-critical/40 text-risk-critical animate-pulse' : 'bg-white/[0.04] border-white/10 text-gray-200 hover:border-accent/40'}`}>
-                {listening === 'customer' ? <MicOff size={16} /> : <Mic size={16} />} {listening === 'customer' ? 'Listening… tap to stop' : `Customer speaks (${langLabel(customerLang)})`}
-              </button>
-              <button onClick={() => startListening('staff')} disabled={busy || (listening && listening !== 'staff')} className={`py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 border transition-all ${listening === 'staff' ? 'bg-risk-critical/15 border-risk-critical/40 text-risk-critical animate-pulse' : 'bg-accent/[0.10] border-accent/30 text-accent hover:border-accent/60'}`}>
-                {listening === 'staff' ? <MicOff size={16} /> : <Mic size={16} />} {listening === 'staff' ? 'Listening… tap to stop' : `Staff replies (${langLabel(staffLang)})`}
-              </button>
+              {[
+                ['customer', customerLang, `Customer speaks (${langLabel(customerLang)})`, 'bg-white/[0.04] border-white/10 text-gray-200 hover:border-accent/40'],
+                ['staff', staffLang, `Staff replies (${langLabel(staffLang)})`, 'bg-accent/[0.10] border-accent/30 text-accent hover:border-accent/60'],
+              ].map(([who, , idleLabel, idleCls]) => {
+                const live = listening === who;
+                const label = !live ? idleLabel
+                  : voice.state === 'starting' ? 'Starting mic…'
+                    : voice.state === 'transcribing' ? 'Transcribing audio…'
+                      : 'Stop & send';
+                return (
+                  <button
+                    key={who}
+                    type="button"
+                    onClick={() => startListening(who)}
+                    disabled={busy || (listening && !live) || (live && voice.state !== 'listening')}
+                    aria-pressed={live}
+                    data-mic={who}
+                    className={`py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 border transition-all disabled:cursor-not-allowed ${live ? 'bg-risk-critical/15 border-risk-critical/40 text-risk-critical' : `${idleCls} disabled:opacity-50`}`}
+                  >
+                    {live && voice.state === 'transcribing' ? <Spinner size={15} className="text-risk-critical" /> : live ? <MicOff size={16} /> : <Mic size={16} />} {label}
+                  </button>
+                );
+              })}
             </div>
             <form onSubmit={submitTyped} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
               <select className="input-field col-span-2 py-2 text-xs sm:col-span-1 sm:w-32" aria-label="Speaker" value={typedAs} onChange={(e) => setTypedAs(e.target.value)}>
@@ -211,7 +197,7 @@ export default function FrontlineAssist() {
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-xs text-gray-500">{who} · {langLabel(lang)}</span>
                       {g && <SourceTag source={g.source} />}
-                      {g && <button onClick={() => speak(g.steps.join('. '), lang, true)} className="ml-auto text-gray-500 hover:text-accent" aria-label={`Read ${who.toLowerCase()} guide aloud`}><Volume2 size={12} /></button>}
+                      {g && <button onClick={() => speak(g.steps.join('. '), lang)} className="ml-auto text-gray-500 hover:text-accent" aria-label={`Read ${who.toLowerCase()} guide aloud`}><Volume2 size={12} /></button>}
                     </div>
                     {!g ? <div className="skeleton h-16" /> : (
                       <ol className="text-xs text-gray-300 space-y-1 list-decimal list-inside leading-relaxed">

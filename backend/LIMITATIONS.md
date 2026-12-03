@@ -73,10 +73,18 @@ silently fabricating data, this file tags every non-obvious signal as
   same services as manual actions, but every row it creates is labelled
   (`CustomerSignal.source="simulator"`, outcome notes say "simulated").
   It is off by default and must be started explicitly.
-- Frontline Assist (PS6): speech-to-text and text-to-speech use the
-  browser's Web Speech API - quality and language coverage depend on the
-  OS/browser voices installed, and recognition may be unavailable in some
-  embedded browsers (typed input is always available). Translation,
+- Voice input (Frontline Assist, Policy Help): the browser's Web Speech API is
+  tried first. It needs Google's speech service and fails silently in Brave,
+  Electron/IDE webviews and on networks that block it, so the microphone is also
+  recorded and, when the browser returns no words, the clip is transcribed by
+  `POST /assistant/transcribe`: Groq Whisper or Gemini when a key is set (the audio
+  then leaves the server), otherwise an offline Whisper model on the server CPU
+  (`STT_LOCAL_MODEL`, default `base`; downloaded once, ~140 MB, on first use).
+  The offline `base` model is accurate for English but noticeably weaker for
+  Indian languages; set `GROQ_API_KEY` or use `STT_LOCAL_MODEL=small` for better
+  Hindi/Marathi/Tamil. Silence, a muted mic, a denied permission and "no words
+  found" are reported as such, never turned into invented text. Text-to-speech
+  depends on the voices installed in the OS/browser. Typed input always works. Translation,
   translated process guides and the bilingual summary need `GROQ_API_KEY`;
   without it they return the original text tagged `fallback-no-groq-key`.
 - Explainability bars are single-feature perturbation through the trained

@@ -1,7 +1,10 @@
 """PS6 - Frontline desk multilingual assistant.
 
-Speech-to-text and text-to-speech run in the browser (Web Speech API, no
-keys, no audio leaves the device). This module does the language work
+Speech-to-text runs in the browser (Web Speech API) where it works. When the
+browser's recogniser returns nothing, the recorded clip is sent to
+POST /assistant/transcribe (services/stt.py): Groq or Gemini when a key is set,
+otherwise an offline Whisper model on this server. Text-to-speech stays in the
+browser. This module does the language work
 that needs a model: banking-aware translation with a glossary so product
 names and jargon stay consistent, per-language process guides, and a
 bilingual interaction summary for the record.
