@@ -16,3 +16,6 @@ frontend/.env
 !.vscode/extensions.json
 .idea/
 .DS_Store
+
+# Claude Code (machine-specific settings)
+.claude/settings.local.json
