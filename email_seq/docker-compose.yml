@@ -1,0 +1,27 @@
+# MongoDB + Redis for the Email Sequencing module (local development).
+#
+#   docker compose up -d      start both
+#   docker compose down       stop them (data is kept in the named volumes)
+#
+# The defaults in backend/.env.example (MONGO_URI=mongodb://localhost:27017/email_sequencing,
+# REDIS_URL=redis://localhost:6379) already point at these.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+volumes:
+  mongo-data:
+  redis-data:

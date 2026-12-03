@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { client } from '../api/client';
+import { client, invalidateApiCache } from '../api/client';
 
 const RealtimeContext = createContext(null);
 const ALERT_TYPES = new Set(['sla_breached', 'sla_warning', 'risk_changed', 'balance_moved', 'complaint_logged', 'outreach_outcome', 'audit_failed', 'simulation_error']);
@@ -38,6 +38,7 @@ export function RealtimeProvider({ children }) {
         if (ALERT_TYPES.has(event.type) && ['critical', 'high', 'medium'].includes(event.severity)) {
           setAlerts((prev) => [{ ...event, id: `${event.at}-${Math.random()}`, read: false }, ...prev].slice(0, 50));
         }
+        invalidateApiCache(); // something changed server-side: never serve a cached read of it
         dispatch(event);
       };
       ws.onclose = () => {

@@ -21,13 +21,24 @@ export default function ComplaintInsights() {
   const [exportResult, setExportResult] = useState(null);
 
   useEffect(() => {
-    client.get('/complaints/trends').then((res) => setT(res.data));
+    // The AI narrative is written in the background; the first answer carries the
+    // instant rule-based text plus `refreshing`, so ask again until it is replaced.
+    let alive = true;
+    let timer;
+    let tries = 0;
+    const load = (again) => client.get('/complaints/trends', again ? { cache: 'refresh' } : undefined).then((res) => {
+      if (!alive) return;
+      setT(res.data);
+      if (res.data?.narrative?.refreshing && tries++ < 10) timer = setTimeout(() => load(true), 4000);
+    });
+    load(false);
+    return () => { alive = false; clearTimeout(timer); };
   }, []);
 
   const doExport = async () => {
     setExporting(true);
     try {
-      const res = await client.get('/complaints/regulatory-export');
+      const res = await client.get('/complaints/regulatory-export', { cache: false });
       setExportResult(res.data);
       if (res.data.csv) {
         const blob = new Blob([res.data.csv], { type: 'text/csv' });

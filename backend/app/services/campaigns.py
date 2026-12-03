@@ -30,6 +30,7 @@ from functools import lru_cache
 from typing import Dict, List, Optional
 from urllib.parse import quote
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 
 import pandas as pd
@@ -271,7 +272,7 @@ def _error_message(resp: requests.Response) -> str:
 def _unreachable(exc: Exception) -> SeqUnavailable:
     return SeqUnavailable(
         f"Can't reach the Email Sequencing module at {SEQ_API_URL} ({type(exc).__name__}). "
-        "Start it first (see README: 'Email Sequencing module')."
+        "Start it with `npm run dev` in the email_seq folder (MongoDB and Redis must be running: `docker compose up -d`)."
     )
 
 
@@ -293,16 +294,39 @@ def seq_login() -> dict:
     return {"token": data["token"], "user": data.get("user") or {}}
 
 
-def seq_status() -> dict:
-    """Is the sequencing module reachable? (Used to warn before launching.)"""
-    base = SEQ_API_URL
+START_COMMANDS = [
+    "cd email_seq",
+    "docker compose up -d   # MongoDB + Redis",
+    "npm run dev            # API :5000 + web app :5174",
+]
+
+
+def _probe(url: str) -> tuple[bool, str | None]:
     try:
-        resp = requests.get(f"{base}/health/ping", timeout=3)
-        reachable = resp.status_code < 500
-        detail = None if reachable else f"HTTP {resp.status_code}"
+        resp = requests.get(url, timeout=3)
+        return (resp.status_code < 500), (None if resp.status_code < 500 else f"HTTP {resp.status_code}")
     except requests.RequestException as exc:
-        reachable, detail = False, type(exc).__name__
-    return {"reachable": reachable, "detail": detail, "apiUrl": SEQ_API_URL, "appUrl": SEQ_APP_URL}
+        return False, type(exc).__name__
+
+
+def seq_status() -> dict:
+    """Is the sequencing module running? Checks both the API (where the audience
+    is created) and the web app (where the browser is sent), in parallel, so the
+    UI can say exactly what is missing before the user launches."""
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        api = pool.submit(_probe, f"{SEQ_API_URL}/health/ping")
+        app = pool.submit(_probe, SEQ_APP_URL)
+        (api_ok, api_detail), (app_ok, app_detail) = api.result(), app.result()
+    return {
+        "reachable": api_ok,
+        "appReachable": app_ok,
+        "ready": api_ok and app_ok,
+        "detail": api_detail,
+        "appDetail": app_detail,
+        "apiUrl": SEQ_API_URL,
+        "appUrl": SEQ_APP_URL,
+        "startCommands": START_COMMANDS,
+    }
 
 
 def _b64url(obj: dict) -> str:

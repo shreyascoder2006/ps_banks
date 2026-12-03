@@ -5,13 +5,14 @@ import {
 } from 'lucide-react';
 import { toast, Toaster } from 'react-hot-toast';
 import { sequenceService } from '../services/sequence.service';
-import type { Sequence, ParsePreviewResult, FieldMapping } from '../types';
+import type { Sequence, ParsePreviewResult, FieldMapping, ImportList } from '../types';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { WizardHeader, SequenceSummary } from './SequenceBuilderWizard';
 import { MapStage, ReviewStage } from './ImportLists';
 import { importService } from '../services/import.service';
 import { clearPendingAudience, loadPendingAudience } from '../services/psBanks';
 import type { PendingAudience } from '../services/psBanks';
+import { ImportListPicker } from '../components/sequences/ImportListPicker';
 
 export function SequenceRecipientsStep() {
   const { id } = useParams<{ id: string }>();
@@ -30,9 +31,9 @@ export function SequenceRecipientsStep() {
   const [isSaving, setIsSaving] = useState(false);
   const [listName, setListName] = useState('');
 
-  // Audience handed over by ps_banks ("Run campaign"), if the user came from there.
+  // Audience handed over by ps_banks ("Run campaign"), if the user came from there:
+  // its list is pre-selected in the picker, but any saved list can be chosen.
   const [audience, setAudience] = useState<PendingAudience | null>(() => loadPendingAudience());
-  const [isEnrollingAudience, setIsEnrollingAudience] = useState(false);
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -122,21 +123,20 @@ export function SequenceRecipientsStep() {
     }
   };
 
-  const handleEnrollAudience = async () => {
-    if (!sequence || !audience) return;
-    setIsEnrollingAudience(true);
+  const handleEnrollList = async (list: ImportList) => {
+    if (!sequence) return;
     try {
-      const res = await importService.enroll(audience.listId, sequence._id);
-      toast.success(`Enrolled ${res.enrolled} customers (${res.skipped} skipped, ${res.failed} failed)`);
-      clearPendingAudience();
-      setAudience(null);
+      const res = await importService.enroll(list._id, sequence._id);
+      toast.success(`Enrolled ${res.enrolled} contacts from “${list.name}” (${res.skipped} skipped, ${res.failed} failed)`);
+      if (audience && list._id === audience.listId) {
+        clearPendingAudience();
+        setAudience(null);
+      }
       fetchData(); // refresh the sequence summary
       setTimeout(() => { handleNext(); }, 1500);
     } catch (err) {
       const e = err as { response?: { data?: { message?: string; error?: { message?: string } } } };
       toast.error(e.response?.data?.message || e.response?.data?.error?.message || 'Enrollment failed');
-    } finally {
-      setIsEnrollingAudience(false);
     }
   };
 
@@ -197,37 +197,18 @@ export function SequenceRecipientsStep() {
         {/* Main Content (Left) */}
         <div style={{ flex: '0 0 80%' }} className="flex flex-col gap-8 min-w-0">
 
-          {/* Audience handed over from ps_banks ("Run campaign") */}
-          {audience && importStage === 'idle' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm">
-              <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                  <Users className="h-6 w-6" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">Recipients from ps_banks</h2>
-                  <p className="text-sm text-gray-700">
-                    <strong>{audience.count.toLocaleString()}</strong> customers · {audience.name}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Already imported — enroll them into <strong>{sequence.name}</strong> with one click.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={handleEnrollAudience}
-                disabled={isEnrollingAudience}
-                className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-50"
-              >
-                {isEnrollingAudience ? <LoadingSpinner size={18} /> : <UserPlus className="h-5 w-5" />}
-                {isEnrollingAudience ? 'Enrolling…' : `Enroll ${audience.count.toLocaleString()} customers`}
-              </button>
-            </div>
+          {/* Pick a saved email list (a ps_banks "Run campaign" audience is pre-selected) */}
+          {importStage === 'idle' && (
+            <ImportListPicker
+              sequenceName={sequence.name}
+              psBanksListId={audience?.listId}
+              onEnroll={handleEnrollList}
+            />
           )}
 
           {/* Idle State - Clean Upload UI */}
           {importStage === 'idle' && (
-            <div className="flex flex-col items-center justify-center mt-12 bg-white rounded-2xl border border-gray-200 p-12 shadow-sm">
+            <div className="flex flex-col items-center justify-center mt-2 bg-white rounded-2xl border border-gray-200 p-12 shadow-sm">
               <div className="w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center mb-6">
                 <Users className="w-8 h-8 text-indigo-600" />
               </div>

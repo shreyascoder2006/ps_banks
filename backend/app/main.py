@@ -1,3 +1,5 @@
+import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,8 +21,10 @@ from .routers import (
     sentiment_routes,
     trends_routes,
 )
-from .services.churn import get_model_bundle
+from .services.churn import get_model_bundle, score_all_customers
 from .services.complaints import seed_complaints_if_empty
+
+log = logging.getLogger("aurus")
 
 
 @asynccontextmanager
@@ -34,7 +38,27 @@ async def lifespan(app: FastAPI):
     get_model_bundle()
     with session_scope() as session:
         seed_complaints_if_empty(session)
+    # Warm the expensive-to-build data in the background so the first click on
+    # each tab is as fast as the tenth (the server is already accepting
+    # requests while this runs; whatever isn't ready yet is just computed on demand).
+    threading.Thread(target=_warm_caches, name="cache-warmup", daemon=True).start()
     yield
+
+
+def _warm_caches() -> None:
+    from .services.complaint_insights import trends
+    from .services.market_sentiment import get_market_sentiment_index
+    from .services.segmentation import compute_segments
+
+    def complaint_trends():
+        with session_scope() as session:
+            trends(session)
+
+    for warm in (score_all_customers, compute_segments, complaint_trends, get_market_sentiment_index):
+        try:
+            warm()
+        except Exception:  # warming is an optimisation only
+            log.exception("cache warm-up step %s failed", getattr(warm, "__name__", warm))
 
 
 app = FastAPI(title="Aurus API", version="0.1.0", lifespan=lifespan)

@@ -89,6 +89,22 @@ silently fabricating data, this file tags every non-obvious signal as
   the API reports this as `emailSource: "placeholder"` and the UI warns before
   launching. No campaign can reach a real customer until real addresses exist.
 
+## Caching and data freshness
+Page switches are fast because expensive results are cached; every cache has
+a bounded age and is cleared by the actions that change its data:
+- Churn scores and RFM segments: scoring is cached for 30s and, once stale, the
+  old result is served while one background thread refreshes it. Anything that
+  changes a customer's inputs (outreach, complaints, simulated activity,
+  retraining) clears it immediately, so the next request already reflects it.
+  Segments depend only on the static customer file and are computed once.
+- Market Indicators (Google Trends + bank stock prices): up to 5 minutes old,
+  refreshed in the background; each component is still tagged live/fallback.
+- Complaint "root-cause narrative": the rule-based text is returned instantly and
+  replaced by the LLM text (when a key is configured) as soon as it's ready.
+- The browser keeps successful GET responses for 25s and drops them all after any
+  change made in the console or any live event, so a tab never shows data older
+  than your own last action.
+
 ## Known simplifications vs. the two original projects
 - No Prophet/ARIMA/XGBoost model selection (see above).
 - No heatmap or "competitive index" stock-ticker sector breakdown beyond

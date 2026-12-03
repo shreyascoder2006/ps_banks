@@ -210,18 +210,18 @@ def _risk_level(score: float) -> str:
     return "low"
 
 
-@ttl_cache(seconds=8)
+@ttl_cache(seconds=30, stale_while_revalidate=True)
 def _score_all_customers_cached() -> pd.DataFrame:
     return _score_all_customers_uncached()
 
 
 def score_all_customers() -> pd.DataFrame:
-    """Cached for 8s - re-scoring all 10,000 rows plus 4 DB round trips on
-    every request was the single biggest source of page latency (5-6s on
-    /customers, /customers/stats, /segments, /outreach/*, 360). Any write
-    that changes a customer's inputs calls invalidate_scoring_cache()
-    immediately after, so the cache never outlives its data by more than
-    the time it takes the next request to arrive."""
+    """Cached (30s, refreshed in the background once stale) - re-scoring all
+    10,000 rows plus 4 DB round trips on every request was the single biggest
+    source of page latency (5-6s on /customers, /customers/stats, /segments,
+    /outreach/*, 360). Any write that changes a customer's inputs calls
+    invalidate_scoring_cache() immediately after, so the next request always
+    sees the new data; between writes, page switches are served instantly."""
     return _score_all_customers_cached().copy()
 
 
@@ -237,30 +237,34 @@ def _score_all_customers_uncached() -> pd.DataFrame:
 
     out = df.copy()
     out["churn_risk_score"] = (probs * 100).round(1)
-    out["churn_risk_level"] = out["churn_risk_score"].apply(_risk_level)
+    score = out["churn_risk_score"].to_numpy()
+    out["churn_risk_level"] = np.select([score >= 70, score >= 50, score >= 30], ["critical", "high", "medium"], default="low")
 
     top_features = sorted(bundle["feature_importances"].items(), key=lambda kv: kv[1], reverse=True)[:5]
     top_feature_names = [f for f, _ in top_features]
 
-    def drivers_for_row(row) -> List[str]:
-        reasons = []
-        if row["Is Active Member"] == 0 and "Is Active Member" in top_feature_names:
-            reasons.append(_DRIVER_LABELS["Is Active Member"])
-        if row["Num Of Products"] == 1 and "Num Of Products" in top_feature_names:
-            reasons.append(_DRIVER_LABELS["Num Of Products"])
-        if row["Balance"] < 1000 and "Balance" in top_feature_names:
-            reasons.append(_DRIVER_LABELS["Balance"])
-        if row["CreditScore"] < 600 and "CreditScore" in top_feature_names:
-            reasons.append(_DRIVER_LABELS["CreditScore"])
-        if row["Tenure"] < 2 and "Tenure" in top_feature_names:
-            reasons.append(_DRIVER_LABELS["Tenure"])
-        if row["complaint_count"] > 0:
-            reasons.append(_DRIVER_LABELS["complaint_count"])
-        if not reasons:
-            reasons.append(f"Model-driven risk (top signal: {top_feature_names[0]})")
-        return reasons[:3]
-
-    out["churn_drivers"] = out.apply(drivers_for_row, axis=1)
+    # Vectorised (was a per-row DataFrame.apply, ~10,000 Python calls): build one
+    # boolean mask per driver, in the original priority order, then assemble
+    # each customer's top-3 list from the masks.
+    checks = [
+        ("Is Active Member", out["Is Active Member"] == 0),
+        ("Num Of Products", out["Num Of Products"] == 1),
+        ("Balance", out["Balance"] < 1000),
+        ("CreditScore", out["CreditScore"] < 600),
+        ("Tenure", out["Tenure"] < 2),
+    ]
+    labels, masks = [], []
+    for feature, mask in checks:
+        if feature in top_feature_names:
+            labels.append(_DRIVER_LABELS[feature])
+            masks.append(mask.to_numpy())
+    labels.append(_DRIVER_LABELS["complaint_count"])  # always reported, whatever the model's top features
+    masks.append((out["complaint_count"] > 0).to_numpy())
+    fallback = [f"Model-driven risk (top signal: {top_feature_names[0]})"]
+    flags = np.column_stack(masks)
+    out["churn_drivers"] = [
+        [labels[i] for i in np.flatnonzero(row)[:3]] or list(fallback) for row in flags
+    ]
     out["recommended_action"] = np.where(
         out["churn_risk_level"] == "critical", "Immediate retention call",
         np.where(out["churn_risk_level"] == "high", "Proactive outreach within 48h", "Cross-sell / routine check-in"),

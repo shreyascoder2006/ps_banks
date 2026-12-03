@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { prefetchPagesWhenIdle, prefetchRoute } from '../lib/prefetch';
 import StoryMode from './StoryMode';
 import TopBar from './TopBar';
 
@@ -34,7 +35,16 @@ function WorkspaceNav({ label, onActivate }) {
         <div className="nav-group" key={group.title || 'overview'}>
           {group.title && <p className="nav-group-title">{group.title}</p>}
           {group.items.map(({ to, label: name, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className="workspace-link" onClick={onActivate}>
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className="workspace-link"
+              onClick={onActivate}
+              onMouseEnter={() => prefetchRoute(to)}
+              onFocus={() => prefetchRoute(to)}
+              onTouchStart={() => prefetchRoute(to)}
+            >
               <Icon size={17} aria-hidden="true" />
               <span>{name}</span>
             </NavLink>
@@ -50,6 +60,8 @@ export default function Layout() {
   const { pathname } = useLocation();
   const main = useRef(null);
   const previousPath = useRef(pathname);
+
+  useEffect(() => prefetchPagesWhenIdle(), []);
 
   useEffect(() => {
     setMenuOpen(false);

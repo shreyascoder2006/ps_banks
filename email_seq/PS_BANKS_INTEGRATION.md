@@ -21,22 +21,28 @@ Not copied: `.github/` (workflows would not run from a subdirectory) and
 4. `/ps-banks/handoff` (new page) stores the session, remembers the audience in
    `sessionStorage`, and redirects to `/sequences?audience=1`.
 5. **Sequences** shows an "Audience ready from ps_banks" banner and opens the
-   new-sequence form. On the **Recipients** step a card offers "Enroll N customers",
-   which calls the existing `POST /api/imports/:id/enroll/:sequenceId`.
+   new-sequence form. On the **Recipients** step a list picker shows every saved Import
+   List (the ps_banks one is badged and pre-selected; any other can be chosen) and
+   "Enroll N contacts" calls the existing `POST /api/imports/:id/enroll/:sequenceId`.
 
 ## Changes relative to upstream
 
-New files (frontend):
+New files:
 
 - `frontend/src/services/psBanks.ts` - pending-audience storage + ps_banks URL
 - `frontend/src/pages/PsBanksHandoff.tsx` - the hand-off route
+- `frontend/src/components/sequences/ImportListPicker.tsx` - saved-list picker for the Recipients step
 - `frontend/.env.example`
+- `scripts/dev.mjs` + root `npm run dev` - one command: creates `.env` files with generated
+  secrets, checks MongoDB/Redis and says what to start, runs API + UI, stops both on Ctrl+C
+- `docker-compose.yml` - MongoDB 7 + Redis 7 for local development
 
 Edited files (frontend):
 
 - `frontend/src/App.tsx` - public route `/ps-banks/handoff`
 - `frontend/src/pages/Sequences.tsx` - audience banner; auto-opens the create modal
-- `frontend/src/pages/SequenceRecipientsStep.tsx` - "Recipients from ps_banks" card
+- `frontend/src/pages/SequenceRecipientsStep.tsx` - shows the saved-list picker above the CSV upload
+- `package.json` (root) - `dev` script
 - `frontend/src/layouts/Sidebar.tsx` - "Back to ps_banks" link
 - `frontend/vite.config.ts` - dev/preview port **5174** (ps_banks UI owns 5173)
 

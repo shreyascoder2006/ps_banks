@@ -1,7 +1,7 @@
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { client } from '../api/client';
+import { client, invalidateApiCache } from '../api/client';
 import { RiskBadge } from '../components/Badge';
 import BranchMap from '../components/BranchMap';
 import Card from '../components/Card';
@@ -68,6 +68,7 @@ export default function Overview() {
   useEvent(LIVE_TYPES, refreshLive);
 
   const refresh = () => {
+    invalidateApiCache(); // the Refresh button always re-reads from the server
     refreshLive();
     refreshSentiment();
     refreshForecast();

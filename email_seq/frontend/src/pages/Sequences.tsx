@@ -210,7 +210,7 @@ export const Sequences: React.FC = () => {
                 <strong>{audience.count.toLocaleString()}</strong> customers · {audience.name}
               </p>
               <p className="mt-1 text-xs text-indigo-700">
-                Create a sequence and write its emails, then enroll this audience on the Recipients step.
+                Create a sequence and write its emails. On the Recipients step this list is pre-selected, and you can pick any other saved list instead.
               </p>
             </div>
           </div>

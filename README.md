@@ -116,23 +116,24 @@ exported - nothing the customer should not see in an e-mail leaves the console.
 ### Running it
 
 The module is a separate app with its own services. It needs **MongoDB** and
-**Redis**, plus your SMTP credentials to actually send.
+**Redis** (plus your SMTP details to actually send mail).
 
 ```bash
-# 1. MongoDB + Redis (any way you like), e.g.
-docker run -d -p 27017:27017 mongo
-docker run -d -p 6379:6379 redis
-
-# 2. the module's API (port 5000) and UI (port 5174)
 cd email_seq
-npm install
-cp backend/.env.example backend/.env     # set JWT_SECRET, ENCRYPTION_KEY, SMTP_* ...
-cp frontend/.env.example frontend/.env
-npm run dev:backend                      # terminal A
-npm run dev:frontend                     # terminal B
-
-# 3. ps_banks as usual (ports 8000 and 5173)
+docker compose up -d     # MongoDB + Redis - first time and after a reboot (or use your own, see below)
+npm run dev              # installs on first run, creates backend/.env with generated secrets,
+                         # checks MongoDB/Redis, then starts the API (5000) and the web app (5174)
 ```
+
+`npm run dev` tells you exactly what is missing if MongoDB or Redis isn't running
+and stops both processes on Ctrl+C. No Docker? Run MongoDB and Redis however you
+like, or use the free hosted tiers (MongoDB Atlas, Upstash Redis) and put their
+connection strings in `email_seq/backend/.env` (`MONGO_URI`, `REDIS_URL`).
+Add your `SMTP_*` details to the same file to send real mail.
+
+Then run ps_banks as usual (API on 8000, UI on 5173). If you click **Run campaign**
+while the module isn't running, the dialog says so, shows these commands, and
+unlocks by itself a few seconds after you start it.
 
 | Service | Port | Env |
 |---|---|---|
@@ -142,8 +143,11 @@ npm run dev:frontend                     # terminal B
 | Email Sequencing UI | 5174 | `email_seq/frontend/.env` |
 
 The ps_banks backend finds the module through `SEQ_API_URL` / `SEQ_APP_URL`
-(see `backend/.env.example`). If the module is down, the Run-campaign dialog says
-so and disables the button instead of failing silently.
+(see `backend/.env.example`).
+
+After the redirect, the **Recipients** step of a campaign shows every saved email
+list (ps_banks audiences are badged and the one you just sent is pre-selected):
+pick any list and enroll it, or upload a CSV instead.
 
 **E-mail addresses.** The customer dataset has no e-mail column. To send real
 mail, provide `backend/data/customer_emails.csv` (`CustomerId,Email`) or add an

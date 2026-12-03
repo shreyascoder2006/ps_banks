@@ -10,6 +10,7 @@ narrative on top is tagged with its source like everything else.
 import csv
 import io
 import json
+import threading
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from typing import Optional
@@ -19,8 +20,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from sqlmodel import Session, select
 
-from .llm import complete
-from ..lib.ttl_cache import ttl_cache
+from .llm import complete, provider
 from ..data.loader import load_customers
 from ..models import Complaint, ComplaintMessage
 from .blockchain import record_event
@@ -186,30 +186,59 @@ def trends(session: Session) -> dict:
     }
 
 
-@ttl_cache(seconds=30)
-def _root_cause_narrative_cached(category_key: tuple, root_causes_key: tuple, breached: int) -> dict:
-    by_category = Counter(dict(category_key))
-    root_causes = dict(root_causes_key)
+def _rule_based_narrative(by_category: Counter, breached: int) -> dict:
+    top = by_category.most_common(2)
+    return {"text": "Top complaint categories: " + ", ".join(f"{k} ({v})" for k, v in top) + f". {breached} case(s) have breached SLA.", "source": "rule-based"}
+
+
+def _llm_narrative(by_category: Counter, root_causes: dict, breached: int) -> Optional[dict]:
     prompt = (
         "You are a bank's complaints analyst. In 3 sentences, identify the most likely root causes and one concrete fix, "
         f"given complaint counts by category {dict(by_category)} and the most distinctive terms per category {root_causes}. "
         f"{breached} complaints have breached SLA. Be specific, no filler."
     )
     out, tag = complete("", prompt, max_tokens=250)
-    if out:
-        return {"text": out, "source": tag}
-    top = by_category.most_common(2)
-    return {"text": "Top complaint categories: " + ", ".join(f"{k} ({v})" for k, v in top) + f". {breached} case(s) have breached SLA.", "source": "rule-based"}
+    return {"text": out, "source": tag} if out else None
+
+
+# The AI narrative is the slowest thing on the Insights page (a live LLM
+# call, 3-10s). It only changes when the complaint counts/terms change, so it
+# is generated once per distinct input and kept; the page never waits for it.
+_narratives: dict = {}
+_narrative_inflight: set = set()
+_narrative_lock = threading.Lock()
+
+
+def _generate_narrative(key: tuple, by_category: Counter, root_causes: dict, breached: int) -> None:
+    try:
+        result = _llm_narrative(by_category, root_causes, breached) or _rule_based_narrative(by_category, breached)
+        with _narrative_lock:
+            if len(_narratives) > 50:
+                _narratives.clear()
+            _narratives[key] = result
+    finally:
+        with _narrative_lock:
+            _narrative_inflight.discard(key)
 
 
 def _root_cause_narrative(by_category: Counter, root_causes: dict, breached: int) -> dict:
-    # This is the slowest thing on the page (a live LLM call, 3-10s) and the
-    # inputs rarely change between page loads, so cache on a hashable key
-    # derived from the counts/terms for 30s rather than calling the LLM on
-    # every single GET /complaints/trends.
-    category_key = tuple(sorted(by_category.items()))
-    root_causes_key = tuple(sorted((k, tuple(v)) for k, v in root_causes.items()))
-    return _root_cause_narrative_cached(category_key, root_causes_key, breached)
+    key = (tuple(sorted(by_category.items())), tuple(sorted((k, tuple(v)) for k, v in root_causes.items())), breached)
+    with _narrative_lock:
+        hit = _narratives.get(key)
+        if hit is not None:
+            return hit
+        start = key not in _narrative_inflight
+        if start:
+            _narrative_inflight.add(key)
+    if provider() is None:
+        # no LLM configured: the rule-based text is instant, so just do it inline
+        _generate_narrative(key, by_category, root_causes, breached)
+        return _narratives[key]
+    if start:
+        threading.Thread(target=_generate_narrative, args=(key, by_category, root_causes, breached), daemon=True).start()
+    # Answer right now with the honest rule-based text; the AI version replaces
+    # it as soon as it is ready (the page asks again while `refreshing` is set).
+    return {**_rule_based_narrative(by_category, breached), "refreshing": True}
 
 
 def regulatory_export(session: Session, actor: str) -> dict:

@@ -14,6 +14,7 @@ The quantile scoring, segment rules, offer economics, and loyalty-token
 formula are otherwise unchanged from the original, just relabelled for a
 banking retention context instead of e-commerce discounts.
 """
+from functools import lru_cache
 from typing import Dict
 
 import numpy as np
@@ -53,6 +54,12 @@ SEGMENT_OFFERS: Dict[str, Dict[str, str]] = {
 }
 
 
+_SEGMENT_TOKEN_BONUS = {
+    "Champions": 50, "Loyal Customers": 30, "Potential Loyalists": 20,
+    "At-Risk": 10, "Hibernating": 10,
+}
+
+
 def _assign_segment(row) -> str:
     r, f, m = row["R_score"], row["F_score"], row["M_score"]
     if r >= 4 and f >= 4 and m >= 4:
@@ -70,7 +77,8 @@ def _assign_segment(row) -> str:
     return "Others"
 
 
-def compute_segments() -> pd.DataFrame:
+@lru_cache(maxsize=1)
+def _compute_segments_cached() -> pd.DataFrame:
     df = load_customers().copy()
 
     df["recency"] = df["last_active_days_proxy"]
@@ -82,17 +90,40 @@ def compute_segments() -> pd.DataFrame:
     df["M_score"] = pd.qcut(df["monetary"].rank(method="first"), 5, labels=[1, 2, 3, 4, 5]).astype(int)
     df["RFM_score"] = df[["R_score", "F_score", "M_score"]].sum(axis=1)
 
-    df["segment"] = df.apply(_assign_segment, axis=1)
-
-    offers = df["segment"].map(SEGMENT_OFFERS)
-    df["offer_type"] = offers.apply(lambda x: x["offer_type"])
-    df["offer_message"] = offers.apply(lambda x: x["message"])
-
-    df["loyalty_tokens"] = df.apply(
-        lambda row: compute_loyalty_tokens(row["recency"], row["frequency"], row["monetary"], row["segment"]),
-        axis=1,
+    r, f, m = df["R_score"].to_numpy(), df["F_score"].to_numpy(), df["M_score"].to_numpy()
+    # same rules, same order as _assign_segment(): first match wins
+    df["segment"] = np.select(
+        [
+            (r >= 4) & (f >= 4) & (m >= 4),
+            (r >= 3) & (f >= 3) & (m >= 3),
+            (r >= 4) & (f >= 2),
+            (r <= 2) & (f >= 3),
+            (r <= 2) & (f <= 2),
+            (r >= 4) & (f == 1),
+        ],
+        ["Champions", "Loyal Customers", "Potential Loyalists", "At-Risk", "Hibernating", "New Customers"],
+        default="Others",
     )
+
+    df["offer_type"] = df["segment"].map({k: v["offer_type"] for k, v in SEGMENT_OFFERS.items()})
+    df["offer_message"] = df["segment"].map({k: v["message"] for k, v in SEGMENT_OFFERS.items()})
+
+    # same formula as compute_loyalty_tokens(), vectorised
+    seg_bonus = df["segment"].map(_SEGMENT_TOKEN_BONUS).fillna(0).to_numpy()
+    recency = df["recency"].to_numpy()
+    recent_bonus = np.where(recency < 15, 20, np.where(recency < 45, 10, 0))
+    base_tokens = np.floor_divide(np.maximum(df["monetary"].to_numpy(), 0), 1000).astype(np.int64)
+    activity_bonus = np.maximum(df["frequency"].to_numpy().astype(np.int64) - 1, 0) * 5
+    df["loyalty_tokens"] = np.maximum(base_tokens + activity_bonus + seg_bonus.astype(np.int64) + recent_bonus, 0)
     return df
+
+
+def compute_segments() -> pd.DataFrame:
+    """RFM segments for every customer. The inputs are the static customer
+    file, so the result is computed once per process (it used to be rebuilt,
+    with two row-by-row DataFrame.apply passes, on every request) and each
+    caller gets its own copy to modify freely."""
+    return _compute_segments_cached().copy()
 
 
 def compute_personalised_offer(recency: float, frequency: float, monetary: float, segment: str) -> Dict[str, str]:
@@ -123,10 +154,7 @@ def compute_loyalty_tokens(recency: float, frequency: float, monetary: float, se
     base_tokens = int(max(monetary, 0) // 1000)
     activity_bonus = max(int(frequency) - 1, 0) * 5
 
-    segment_bonus = {
-        "Champions": 50, "Loyal Customers": 30, "Potential Loyalists": 20,
-        "At-Risk": 10, "Hibernating": 10,
-    }.get(segment, 0)
+    segment_bonus = _SEGMENT_TOKEN_BONUS.get(segment, 0)
 
     recent_activity_bonus = 20 if recency < 15 else 10 if recency < 45 else 0
 

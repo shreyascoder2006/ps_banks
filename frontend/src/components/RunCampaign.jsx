@@ -1,5 +1,5 @@
-import { AlertTriangle, ArrowRight, Send } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { AlertTriangle, ArrowRight, RefreshCw, Send } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { client } from '../api/client';
 import { Spinner } from './Badge';
 import Modal from './Modal';
@@ -60,10 +60,27 @@ function CampaignModal({ body, onClose }) {
     client.post('/campaigns/preview', body)
       .then((res) => alive && setPreview(res.data))
       .catch((err) => alive && setError(err.response?.data?.detail || 'Could not load this group.'));
-    client.get('/campaigns/status').then((res) => alive && setStatus(res.data)).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Is the Email Sequencing module running? Re-checked every few seconds while it
+  // isn't, so the button enables itself as soon as the user starts it.
+  const [checking, setChecking] = useState(false);
+  const checkStatus = useCallback(() => {
+    setChecking(true);
+    return client.get('/campaigns/status', { cache: false })
+      .then((res) => setStatus(res.data))
+      .catch(() => {})
+      .finally(() => setChecking(false));
+  }, []);
+  useEffect(() => { checkStatus(); }, [checkStatus]);
+  const notReady = status && !status.ready;
+  useEffect(() => {
+    if (!notReady) return undefined;
+    const id = setInterval(checkStatus, 4000);
+    return () => clearInterval(id);
+  }, [notReady, checkStatus]);
 
   const launch = async () => {
     setLaunching(true);
@@ -78,7 +95,7 @@ function CampaignModal({ body, onClose }) {
     }
   };
 
-  const unreachable = status && !status.reachable;
+  const unreachable = status && !status.ready;
   const placeholders = preview && preview.emailSource !== 'dataset';
   const canLaunch = preview && preview.count > 0 && !unreachable && !launching;
 
@@ -127,7 +144,17 @@ function CampaignModal({ body, onClose }) {
 
       {unreachable && (
         <Callout tone="red">
-          The Email Sequencing module isn’t reachable at <code>{status.apiUrl}</code>. Start it first (see the README, “Email Sequencing module”).
+          <p className="font-semibold text-white">
+            {status.reachable
+              ? <>The Email Sequencing web app isn’t running at <code>{status.appUrl}</code>.</>
+              : <>The Email Sequencing module isn’t running (<code>{status.apiUrl}</code> doesn’t answer).</>}
+          </p>
+          <p className="mt-1.5">Start it, then this dialog unlocks by itself:</p>
+          <pre className="mt-1.5 max-w-full overflow-x-auto whitespace-pre rounded bg-canvas px-3 py-2 font-mono text-[11px] leading-relaxed text-gray-300">{(status.startCommands || ['cd email_seq', 'npm run dev']).join('\n')}</pre>
+          <button type="button" onClick={checkStatus} disabled={checking} className="text-link mt-2 inline-flex items-center gap-1.5 text-xs">
+            {checking ? <Spinner size={11} /> : <RefreshCw size={11} aria-hidden="true" />}
+            {checking ? 'Checking…' : 'Check again'}
+          </button>
         </Callout>
       )}
       {error && <Callout tone="red">{error}</Callout>}
@@ -150,7 +177,7 @@ function Callout({ tone, children }) {
   return (
     <div className={`mb-2 flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs ${cls}`} role="status">
       <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-      <div className="leading-relaxed text-gray-300 [&_code]:font-mono [&_code]:text-white">{children}</div>
+      <div className="min-w-0 flex-1 leading-relaxed text-gray-300 [&_code]:break-words [&_code]:font-mono [&_code]:text-white">{children}</div>
     </div>
   );
 }
