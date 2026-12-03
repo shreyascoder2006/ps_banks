@@ -15,6 +15,7 @@ from pypdf import PdfReader
 
 from ..config import DOCS_DIR
 from .llm import complete, provider
+from .multilingual import LANGUAGES, PROCESS_GUIDES, match_guide, translate
 
 DOC_FILES = [
     ("rbi_customer_service.pdf", "RBI Master Circular on Customer Service"),
@@ -102,3 +103,85 @@ def answer_query(query: str, history: Optional[list] = None) -> Dict[str, Any]:
         "answer": answer_map.get(intent, answer_map["general"]),
         "intent": intent, "confidence": confidence, "sources": [], "source": "rule-based",
     }
+
+
+# --- Answers for the frontline desk (Language Support) ----------------------
+
+FRONTLINE_SYSTEM = """You help bank branch staff in India answer a customer's question at the counter.
+Write the reply the staff member can say to the customer, in {lang}:
+- 2-5 short, plain sentences addressed to the customer ("you"), no headings or markdown.
+- Use the branch procedure and RBI documents below. Do not invent fees, interest rates, limits or timelines that are not in them; if they don't cover the question, say what the customer can do next or that the staff member will check.
+- For unauthorized transactions mention RBI zero-liability rules; for complaints mention the 30-day resolution mandate.
+- End with one final line: 'Source: <document or procedure name>'."""
+
+# The closing "Source: ..." line, on its own line or after the last sentence.
+_CITATION = re.compile(r"(?:^|\n|(?<=[.!?]) )\s*(?:\*\*)?Source\s*:(?:\*\*)?\s*(.+?)\s*$", re.IGNORECASE | re.DOTALL)
+
+
+def _split_citation(text: str) -> Tuple[str, Optional[str]]:
+    m = _CITATION.search(text)
+    if not m:
+        return text.strip(), None
+    return text[: m.start()].strip(), m.group(1).strip().rstrip(".")
+
+
+def _guide_answer(guide_id: str) -> str:
+    g = PROCESS_GUIDES[guide_id]
+    steps = " ".join(f"{i}. {step}" for i, step in enumerate(g["steps"], 1))
+    return f"{g['title']}: {steps}"
+
+
+def answer_customer(question: str, translated: Optional[str], customer_lang: str, staff_lang: str,
+                    history: Optional[list] = None) -> Dict[str, Any]:
+    """Answer a customer's question for the staff member: in the staff language, and
+    translated into the customer's language so it can be read or spoken to them.
+
+    With an LLM key the answer is written from the matching branch procedure and the
+    RBI documents. Without one, a question about a known procedure is answered with that
+    procedure's steps (source 'authored-guide'); anything else gets no answer and a note,
+    never an invented one."""
+    asked = (translated or question).strip()
+    guide_id = match_guide(question, translated or "")
+    guide_info = {"id": guide_id, "title": PROCESS_GUIDES[guide_id]["title"]} if guide_id else None
+    answer, citation, tag, note = None, None, "fallback-no-llm-key", None
+
+    if provider() is not None:
+        docs = load_policy_text()
+        material = f"RBI documents:\n{docs['text']}"
+        if guide_id:
+            g = PROCESS_GUIDES[guide_id]
+            material = f"Branch procedure - {g['title']}:\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(g["steps"], 1)) + f"\n\n{material}"
+        hist = [
+            {"role": "user", "content": material},
+            {"role": "assistant", "content": "Understood. I'll answer from this material."},
+            *([{"role": m["role"], "content": m["content"]} for m in history[-6:]] if history else []),
+        ]
+        system = FRONTLINE_SYSTEM.format(lang=LANGUAGES.get(staff_lang, staff_lang))
+        out, tag = complete(system, asked, max_tokens=500, history=hist)
+        if out:
+            answer, citation = _split_citation(out)
+
+    if answer is None and guide_id:
+        answer, citation, tag = _guide_answer(guide_id), PROCESS_GUIDES[guide_id]["title"], "authored-guide"
+    if answer is None:
+        note = (
+            "No answer: this question isn't covered by the built-in branch procedures (KYC, account opening, "
+            "loans, lost cards, unauthorized transactions), and answering other questions needs an AI key "
+            "(GROQ_API_KEY or GEMINI_API_KEY in backend/.env)."
+            if tag == "fallback-no-llm-key" else
+            "The AI service didn't return an answer. Try again, or use the process guide."
+        )
+        return {"answer": None, "answerCustomer": None, "citation": None, "guide": guide_info,
+                "source": tag, "translationSource": None, "note": note}
+
+    answer_customer_text, translation_source = answer, "same-language"
+    if customer_lang != staff_lang:
+        tr = translate(answer, staff_lang, customer_lang, speaker="staff")
+        translation_source = tr["source"]
+        if tr["source"].startswith("fallback"):
+            answer_customer_text = None
+            note = f"Not translated into {LANGUAGES.get(customer_lang, customer_lang)}: translation needs an AI key (GROQ_API_KEY or GEMINI_API_KEY in backend/.env)."
+        else:
+            answer_customer_text = tr["translation"]
+    return {"answer": answer, "answerCustomer": answer_customer_text, "citation": citation, "guide": guide_info,
+            "source": tag, "translationSource": translation_source, "note": note}

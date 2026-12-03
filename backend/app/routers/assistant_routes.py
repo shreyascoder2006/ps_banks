@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from ..services import stt
 from ..services.multilingual import GLOSSARY, LANGUAGES, PROCESS_GUIDES, guide, summarize, translate
-from ..services.policy_assistant import answer_query
+from ..services.policy_assistant import answer_customer, answer_query
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -27,6 +27,14 @@ class TranslateRequest(BaseModel):
     speaker: str = "customer"
 
 
+class AnswerRequest(BaseModel):
+    question: str
+    translated: Optional[str] = None  # the question in the staff language, when already translated
+    customer_lang: str = "en-IN"
+    staff_lang: str = "en-IN"
+    history: list[Turn] | None = None
+
+
 class SummaryTurn(BaseModel):
     speaker: str
     original: str
@@ -44,6 +52,15 @@ class SummaryRequest(BaseModel):
 def query(body: QueryRequest):
     history = [t.model_dump() for t in body.history] if body.history else None
     return answer_query(body.query, history)
+
+
+@router.post("/answer")
+def post_answer(body: AnswerRequest):
+    """Answer a customer's question at the frontline desk, in the staff and customer languages."""
+    if not body.question.strip():
+        raise HTTPException(status_code=400, detail="Empty question")
+    history = [t.model_dump() for t in body.history] if body.history else None
+    return answer_customer(body.question.strip(), body.translated, body.customer_lang, body.staff_lang, history)
 
 
 @router.get("/languages")

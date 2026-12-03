@@ -108,6 +108,53 @@ PROCESS_GUIDES = {
 }
 
 
+# Words that tie a customer's question to one of the guides above. English terms
+# match as whole words; Indian-script terms match as substrings (their vowel
+# signs break regex word boundaries). Several matching guides: most hits wins,
+# ties go to the more urgent one (GUIDE_PRIORITY order).
+GUIDE_KEYWORDS = {
+    "unauthorized_txn": [
+        "unauthorized", "unauthorised", "fraud", "fraudulent", "scam", "didn't make", "did not make",
+        "not done by me", "deducted without", "money was deducted", "धोखाधड़ी", "फ्रॉड", "फ़्रॉड",
+    ],
+    "card_block": [
+        "lost card", "lost my card", "card lost", "card is lost", "stolen", "block my card", "block card",
+        "block the card", "card block", "कार्ड खो", "कार्ड चोरी", "कार्ड ब्लॉक",
+    ],
+    "kyc_update": [
+        "kyc", "re-kyc", "rekyc", "know your customer", "update aadhaar", "update my aadhaar", "update pan",
+        "change address", "change my address", "address change", "केवाईसी", "के.वाई.सी", "पता बदल",
+    ],
+    "account_opening": [
+        "open an account", "open a account", "open account", "open a savings", "opening an account", "new account",
+        "savings account", "account opening", "खाता खोल", "नया खाता", "बचत खाता",
+    ],
+    "loan_enquiry": ["loan", "loans", "emi", "home loan", "personal loan", "लोन", "ऋण", "कर्ज"],
+}
+GUIDE_PRIORITY = ["unauthorized_txn", "card_block", "kyc_update", "account_opening", "loan_enquiry"]
+
+
+def _keyword_hits(text: str, keywords: list[str]) -> int:
+    hits = 0
+    for kw in keywords:
+        if kw.isascii():
+            hits += bool(re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text))
+        else:
+            hits += kw in text
+    return hits
+
+
+def match_guide(*texts: str) -> Optional[str]:
+    """The process guide a customer's question is about (any of `texts`: the words
+    as spoken and their translation), or None."""
+    text = " ".join(t for t in texts if t).lower()
+    if not text.strip():
+        return None
+    scores = {gid: _keyword_hits(text, GUIDE_KEYWORDS[gid]) for gid in GUIDE_PRIORITY}
+    best = max(GUIDE_PRIORITY, key=lambda gid: (scores[gid], -GUIDE_PRIORITY.index(gid)))
+    return best if scores[best] else None
+
+
 def _glossary_text(lang: str) -> str:
     """Hindi gets the explicit glossary; other languages get a generic
     instruction so Hindi terms never leak into Tamil/Marathi output."""

@@ -37,6 +37,7 @@ const SOURCES = {
   fallback: 'Fallback',
   supplied: 'Provided headlines',
   authored: 'Reference text',
+  'authored-guide': 'Branch procedure',
   'same-language': 'Original language',
   'rule-based': 'Rule-based',
   template: 'Template',

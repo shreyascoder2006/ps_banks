@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Mic, MicOff, Send, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeftRight, Lightbulb, Mic, MicOff, RotateCcw, Send, Volume2, VolumeX } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { client } from '../api/client';
 import { SourceTag, Spinner } from '../components/Badge';
@@ -19,6 +19,7 @@ export default function FrontlineAssist() {
   const [typedAs, setTypedAs] = useState('customer');
   const [busy, setBusy] = useState(false);
   const [tts, setTts] = useState(true);
+  const [autoAnswer, setAutoAnswer] = useState(true); // suggest an answer to each customer turn
   const [guides, setGuides] = useState([]);
   const [guideId, setGuideId] = useState('');
   const [guideStaff, setGuideStaff] = useState(null);
@@ -28,6 +29,22 @@ export default function FrontlineAssist() {
   const voice = useVoiceInput({
     onResult: (text, { id }) => addTurn(id, text),
   });
+  // Read by answers that arrive after later renders.
+  const turnsRef = useRef(turns);
+  turnsRef.current = turns;
+  const guideIdRef = useRef(guideId);
+  guideIdRef.current = guideId;
+  const voiceActiveRef = useRef(false);
+  voiceActiveRef.current = voice.active;
+  const speechQueue = useRef(Promise.resolve());
+
+  // Speak after whatever is already being spoken (an answer must not cut off the
+  // translation), and never while the microphone is listening.
+  const say = (text, lang) => {
+    speechQueue.current = speechQueue.current
+      .then(() => (voiceActiveRef.current ? undefined : speak(text, lang)))
+      .catch(() => {});
+  };
   const listening = voice.active ? voice.activeId : null; // 'customer' | 'staff' | null
   const interim = voice.interim;
 
@@ -48,16 +65,46 @@ export default function FrontlineAssist() {
     client.get(`/assistant/guides/${guideId}`, { params: { lang: customerLang } }).then((res) => setGuideCust(res.data));
   }, [guideId, customerLang, staffLang]);
 
+  const setAnswer = (id, answer) => setTurns((all) => all.map((t) => (t.id === id ? { ...t, answer } : t)));
+
+  // Suggested answer to a customer's turn: shown to staff, and spoken to the customer
+  // in their language when Voice reply is on.
+  const fetchAnswer = async (turn, { speakIt = tts } = {}) => {
+    setAnswer(turn.id, { status: 'loading' });
+    const history = turnsRef.current
+      .filter((t) => t.id !== turn.id && t.speaker === 'customer' && t.answer?.data?.answer)
+      .slice(-3)
+      .flatMap((t) => [{ role: 'user', content: t.translated }, { role: 'assistant', content: t.answer.data.answer }]);
+    try {
+      const res = await client.post('/assistant/answer', {
+        question: turn.original,
+        translated: turn.source.startsWith('fallback') ? null : turn.translated,
+        customer_lang: turn.from,
+        staff_lang: turn.to,
+        history,
+      }, { invalidate: false });
+      const data = res.data;
+      setAnswer(turn.id, { status: 'done', data });
+      if (data.guide && !guideIdRef.current) setGuideId(data.guide.id);
+      if (speakIt && data.answerCustomer && !data.source.startsWith('fallback')) say(data.answerCustomer, turn.from);
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      setAnswer(turn.id, { status: 'error', message: typeof detail === 'string' ? detail : 'Couldn’t get an answer. Is the backend running?' });
+    }
+  };
+
   const addTurn = async (speaker, text) => {
     const from = speaker === 'customer' ? customerLang : staffLang;
     const to = speaker === 'customer' ? staffLang : customerLang;
     setBusy(true);
     try {
       const res = await client.post('/assistant/translate', { text, source_lang: from, target_lang: to, speaker });
-      const turn = { id: Date.now(), speaker, original: text, translated: res.data.translation, from, to, source: res.data.source, at: new Date() };
+      const turn = { id: Date.now(), speaker, original: text, translated: res.data.translation, from, to, source: res.data.source, at: new Date(), answer: null };
       setTurns((t) => [...t, turn]);
-      if (tts) speak(res.data.translation, res.data.source.startsWith('fallback') ? from : to);
+      // Same language on both sides: nothing to translate, so don't echo the words back.
+      if (tts && res.data.source !== 'same-language') say(res.data.translation, res.data.source.startsWith('fallback') ? from : to);
       if (res.data.source.startsWith('fallback')) toast('Translation unavailable (no LLM key) - showing original text', 'info');
+      if (speaker === 'customer' && autoAnswer) fetchAnswer(turn);
     } catch (err) {
       toast(err.response?.data?.detail || 'Translation failed', 'error');
     } finally {
@@ -94,11 +141,16 @@ export default function FrontlineAssist() {
     <div>
       <PageHeader
         title="Language Support"
-        subtitle="Translate a conversation, read branch procedures, or summarize an interaction in both languages."
+        subtitle="Translate a conversation, answer customer questions, read branch procedures, or summarize an interaction in both languages."
         action={
-          <button onClick={() => setTts((v) => !v)} className={`btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 ${tts ? 'text-accent' : 'text-gray-500'}`}>
-            {tts ? <Volume2 size={13} /> : <VolumeX size={13} />} Voice reply {tts ? 'on' : 'off'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setAutoAnswer((v) => !v)} aria-pressed={autoAnswer} data-auto-answer className={`btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 ${autoAnswer ? 'text-accent' : 'text-gray-500'}`} title="Suggest an answer to each customer question">
+              <Lightbulb size={13} /> Answers {autoAnswer ? 'on' : 'off'}
+            </button>
+            <button onClick={() => setTts((v) => !v)} className={`btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 ${tts ? 'text-accent' : 'text-gray-500'}`}>
+              {tts ? <Volume2 size={13} /> : <VolumeX size={13} />} Voice reply {tts ? 'on' : 'off'}
+            </button>
+          </div>
         }
       />
 
@@ -124,23 +176,31 @@ export default function FrontlineAssist() {
             {turns.length === 0 && !interim && (
               <div className="h-full flex flex-col items-center justify-center text-center text-gray-500">
                 <Mic size={26} className="mb-2 opacity-40" />
-                <p className="text-sm">Tap a mic below, or type. Each turn is translated and spoken in the other person's language.</p>
+                <p className="text-sm">Tap a mic below, or type. Each turn is translated and spoken in the other person's language, and customer questions get a suggested answer.</p>
                 {!voice.support.available && <p className="text-xs text-gray-600 mt-2">Voice input isn't available in this browser; typed input still works end-to-end.</p>}
               </div>
             )}
             {turns.map((t) => (
-              <div key={t.id} className={`flex ${t.speaker === 'customer' ? '' : 'flex-row-reverse'} gap-2.5`}>
-                <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${t.speaker === 'customer' ? 'bg-white/[0.04] border border-white/[0.06] rounded-tl-sm' : 'bg-accent/[0.12] rounded-tr-sm'}`}>
-                  <div className="text-xs text-gray-500 mb-1 flex items-center gap-2">
-                    {t.speaker} · {langLabel(t.from)} → {langLabel(t.to)} <SourceTag source={t.source} />
-                  </div>
-                  <div className="text-sm text-gray-300">{t.original}</div>
-                  <div className="text-sm text-white font-medium mt-1 flex items-start gap-2">
-                    <span className="flex-1">{t.translated}</span>
-                    <button onClick={() => speak(t.translated, t.to)} className="text-gray-500 hover:text-accent shrink-0" aria-label="Play translation"><Volume2 size={13} /></button>
+              <React.Fragment key={t.id}>
+                <div className={`flex ${t.speaker === 'customer' ? '' : 'flex-row-reverse'} gap-2.5`}>
+                  <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${t.speaker === 'customer' ? 'bg-white/[0.04] border border-white/[0.06] rounded-tl-sm' : 'bg-accent/[0.12] rounded-tr-sm'}`}>
+                    <div className="text-xs text-gray-500 mb-1 flex items-center gap-2">
+                      {t.speaker} · {langLabel(t.from)} → {langLabel(t.to)} <SourceTag source={t.source} />
+                    </div>
+                    <div className="text-sm text-gray-300">{t.original}</div>
+                    <div className="text-sm text-white font-medium mt-1 flex items-start gap-2">
+                      <span className="flex-1">{t.translated}</span>
+                      <button onClick={() => speak(t.translated, t.to)} className="text-gray-500 hover:text-accent shrink-0" aria-label="Play translation"><Volume2 size={13} /></button>
+                    </div>
+                    {t.speaker === 'customer' && !t.answer && (
+                      <button onClick={() => fetchAnswer(t, { speakIt: false })} className="mt-1.5 flex items-center gap-1 text-xs text-gray-500 hover:text-accent" data-suggest-answer>
+                        <Lightbulb size={12} aria-hidden="true" /> Suggest an answer
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
+                {t.speaker === 'customer' && t.answer && <SuggestedAnswer turn={t} langLabel={langLabel} onRetry={() => fetchAnswer(t, { speakIt: false })} />}
+              </React.Fragment>
             ))}
             {interim && <div className="text-sm text-gray-500 italic">{interim}…</div>}
           </div>
@@ -226,6 +286,53 @@ export default function FrontlineAssist() {
             )}
           </Card>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The assistant's answer to a customer's turn, on the staff side of the conversation. */
+function SuggestedAnswer({ turn, langLabel, onRetry }) {
+  const { status, data, message } = turn.answer;
+  const spoken = data?.answerCustomer || data?.answer;
+  return (
+    <div className="flex flex-row-reverse gap-2.5" data-answer={status}>
+      <div className="max-w-[78%] rounded-2xl rounded-tr-sm border border-accent/25 bg-accent/[0.06] px-4 py-2.5">
+        <div className="text-xs text-gray-500 mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Lightbulb size={12} className="text-accent" aria-hidden="true" />
+          <span>Suggested answer{data?.guide ? ` · ${data.guide.title}` : ''}</span>
+          {data?.answer && <SourceTag source={data.source} />}
+        </div>
+        {status === 'loading' && (
+          <div className="flex items-center gap-2 text-sm text-gray-400"><Spinner size={13} /> Finding an answer…</div>
+        )}
+        {status === 'error' && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-risk-critical">{message}</span>
+            <button onClick={onRetry} className="flex items-center gap-1 text-gray-400 hover:text-accent"><RotateCcw size={11} aria-hidden="true" /> Retry</button>
+          </div>
+        )}
+        {data?.answer && (
+          <div className="flex items-start gap-2">
+            <div className="flex-1 space-y-1.5">
+              <p className="text-sm text-white" data-answer-text>{data.answer}</p>
+              {data.answerCustomer && data.answerCustomer !== data.answer && (
+                <p className="text-sm text-gray-300" data-answer-customer>
+                  <span className="text-xs text-gray-500">{langLabel(turn.from)}: </span>{data.answerCustomer}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() => speak(spoken, data.answerCustomer ? turn.from : turn.to)}
+              className="text-gray-500 hover:text-accent shrink-0"
+              aria-label="Read the answer aloud"
+            >
+              <Volume2 size={13} />
+            </button>
+          </div>
+        )}
+        {data?.citation && data.citation !== data.guide?.title && <p className="mt-1.5 text-xs text-gray-500">Source: {data.citation}</p>}
+        {data?.note && <p className="mt-1.5 text-xs text-gray-500" data-answer-note>{data.note}</p>}
       </div>
     </div>
   );

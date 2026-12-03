@@ -104,6 +104,14 @@ silently fabricating data, this file tags every non-obvious signal as
   depends on the voices installed in the OS/browser. Typed input always works. Translation,
   translated process guides and the bilingual summary need `GROQ_API_KEY`;
   without it they return the original text tagged `fallback-no-groq-key`.
+- Suggested answers on Language Support (`POST /assistant/answer`): a customer's
+  question is matched by keyword to the built-in branch procedures (KYC, account
+  opening, loans, lost card, unauthorized transaction). With an LLM key the answer
+  is written from that procedure plus the RBI documents and translated into the
+  customer's language; without one, a matching procedure's steps are shown as-is
+  (tagged "Branch procedure", not translated) and any other question gets a
+  "no answer" note instead of an invented reply. Answers are suggestions for staff
+  and are not added to the bilingual summary.
 - Explainability bars are single-feature perturbation through the trained
   model, explicitly not SHAP values.
 
