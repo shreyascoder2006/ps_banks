@@ -122,6 +122,8 @@ export default function VoiceMeter({ voice, showInterim = true, className = '' }
     label = 'Listening. Start speaking.';
     if (inPhase > 4000) hint = 'Nothing heard yet. Speak a little louder or closer, or choose another microphone.';
   }
+  const muted = listening && voice.notice?.kind === 'muted';
+  if (muted) label = 'Microphone muted. Waiting…';
   if (listening && voice.notice) hint = voice.notice.message;
 
   return (
@@ -143,7 +145,7 @@ export default function VoiceMeter({ voice, showInterim = true, className = '' }
             {transcribing && <Spinner size={13} />}
             <span className="truncate">{label}</span>
           </div>
-          {hint && <div className={`text-xs ${voice.notice && listening ? 'text-accent' : 'text-gray-400'}`} data-voice-notice={voice.notice?.kind}>{hint}</div>}
+          {hint && <div className={`text-xs ${muted ? 'text-risk-high' : voice.notice && listening ? 'text-accent' : 'text-gray-400'}`} data-voice-notice={voice.notice?.kind}>{hint}</div>}
         </div>
         {listening && <span className="font-mono text-xs tabular-nums text-gray-400">{clock}</span>}
         {listening && (

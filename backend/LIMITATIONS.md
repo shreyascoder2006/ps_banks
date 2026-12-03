@@ -93,9 +93,12 @@ silently fabricating data, this file tags every non-obvious signal as
   is still checked by the server before the microphone is reported silent, and the
   panel lists what to check (mute key, system input volume and test, audio
   enhancements, laptop audio apps, other apps using the microphone, privacy
-  settings). A microphone muted in hardware or by the system cannot be unmuted
-  from a web page. Embedded Electron/IDE browsers often get no microphone audio
-  at all: use Chrome or Edge.
+  settings). A microphone the system reports as muted (Windows recording-device
+  mute, usually set by the laptop's mic-mute key) cannot be unmuted from a web
+  page: the panel says how to unmute it (mute key, or mmsys.cpl › Recording ›
+  Levels) and waits up to 45 s, resuming by itself as soon as it is unmuted.
+  Embedded Electron/IDE browsers often get no microphone audio at all: use
+  Chrome or Edge.
   Silence, a muted mic, a denied permission and "no words found" are reported as
   such, never turned into invented text. Text-to-speech
   depends on the voices installed in the OS/browser. Typed input always works. Translation,

@@ -24,6 +24,9 @@
  * sound with voice processing on, or through the Windows "communications" device).
  * Whatever works is used and remembered. When nothing works, the recording is still
  * sent to the server to confirm the silence, and the error lists what to check.
+ * A microphone the operating system reports as muted (Windows recording-device mute,
+ * usually set by the laptop's mic-mute key) can't be unmuted from a web page: the user
+ * is told how to unmute it, and listening resumes by itself as soon as they do.
  *
  * The result promise resolves { text, source } with non-empty text, or { cancelled: true }.
  * It never resolves an empty string: every failure rejects with a VoiceError whose
@@ -46,6 +49,8 @@ const MAX_CAPTURE_MS = 45000; // one turn is never longer than this
 const EARLY_STOP_MS = 2500; // a manual stop this soon with nothing heard is "stopped early"
 const PROBE_MS = 800; // how long each alternative microphone is listened to
 const MIN_UPLOAD_BYTES = 256; // the server rejects anything smaller as empty
+const MUTED_DETECT_MS = 400; // a microphone the system reports muted is handled this soon
+const MUTED_WAIT_MS = 45000; // how long to wait for the user to unmute it
 const FRAME_MS = 50;
 const RECORDER_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/wav'];
 // Recogniser errors after which it will not work again in this capture.
@@ -152,9 +157,12 @@ function micSilentMessage(diag) {
   if (diag?.embedded) {
     return `${name} is delivering no sound. This page is open in an embedded (Electron/IDE) browser, which often gets no microphone audio: open http://localhost:5173 in Chrome or Edge.${tried}`;
   }
-  const muted = diag?.trackMuted ? ' Your system reports it as muted.' : '';
+  if (diag?.trackMuted) {
+    const also = diag.recognizerUsed ? ' (your browser’s own speech recognition heard nothing either)' : '';
+    return `${systemName()} has ${name} muted, so no sound reaches the browser${also}.${tried} A web page can’t unmute it: unmute it like this, then tap Try again:`;
+  }
   const alsoBrowser = diag?.recognizerUsed ? ' Your browser’s own speech recognition heard nothing from it either, so' : ' So';
-  return `${name} is delivering no sound at all.${muted}${tried}${alsoBrowser} the sound is being cut off before it reaches the browser, usually by a mute key or a setting in the system. Check these, then tap Try again:`;
+  return `${name} is delivering no sound at all.${tried}${alsoBrowser} the sound is being cut off before it reaches the browser, usually by a mute key or a setting in the system. Check these, then tap Try again:`;
 }
 
 const platform = () => {
@@ -165,14 +173,41 @@ const platform = () => {
   return 'other';
 };
 
+const systemName = () => ({ windows: 'Windows', mac: 'macOS' })[platform()] || 'Your system';
+
+const MUTE_KEY = 'Press the microphone-mute key: on many laptops F4 or Fn+F4 (Lenovo, HP, Dell), marked with a crossed-out microphone and a small light. The light should go off.';
+const mmsysStep = (name) => `Or unmute it in Windows: press Win+R, type mmsys.cpl and press Enter › Recording tab › double-click ${name} › Levels tab › click the crossed-out speaker icon beside the slider so it is no longer crossed out, set the level to about 80, then OK.`;
+
+/** Live hint while waiting for a muted microphone to be unmuted. */
+function mutedNotice(diag) {
+  const name = diag?.device ? `“${diag.device}”` : 'the microphone';
+  if (platform() === 'windows') {
+    return `Windows has ${name} muted. Press the mic-mute key (often F4 or Fn+F4), or press Win+R › mmsys.cpl › Recording › your microphone › Levels and click the crossed-out speaker icon. Listening continues by itself once it’s unmuted.`;
+  }
+  return `${systemName()} has ${name} muted. Unmute it (the mic-mute key or switch, or the input device in your sound settings). Listening continues by itself once it’s unmuted.`;
+}
+
 /** What to check when a microphone delivers digital silence, most likely cause first. */
 function micSilentSteps(diag) {
   const name = diag?.device ? `“${diag.device}”` : 'your microphone';
   const steps = [];
   if (diag?.embedded) steps.push('Open http://localhost:5173 in Chrome or Edge: embedded browsers often get no microphone audio.');
   const os = platform();
+  if (diag?.trackMuted) {
+    if (os === 'windows') {
+      steps.push(MUTE_KEY, mmsysStep(name));
+      steps.push('If it mutes itself again, check your laptop’s audio app (for example Lenovo Vantage, Dell Optimizer, HP Audio Control): it can keep the microphone muted.');
+    } else if (os === 'mac') {
+      steps.push(`System Settings › Sound › Input: select ${name} and raise the input volume above zero.`, 'Check for a mute key or switch on the keyboard, microphone or headset.');
+    } else {
+      steps.push(`Unmute ${name} in your system sound settings (input device), or with the mute key or switch on the keyboard, microphone or headset.`);
+    }
+    steps.push('Or plug in a headset or USB microphone and choose it below.');
+    return steps;
+  }
   if (os === 'windows') {
     steps.push('Microphone-mute key: many laptops have one (often F4 or Fn+F4) with a small light. If the light is on, press it so it goes off.');
+    steps.push(mmsysStep(name).replace('Or unmute it in Windows', 'Check it isn’t muted in Windows'));
     steps.push(`Windows Settings › System › Sound › Input: select ${name}, set its volume above 50, and use “Test your microphone”. If that bar doesn’t move either, the microphone is muted or off in Windows or its driver.`);
     steps.push('On the same page, set “Audio enhancements” to Off, then reload this page.');
     steps.push('Laptop audio apps (for example Lenovo Vantage, Dell Optimizer, HP Audio Control, Realtek or Dolby Audio) can mute or switch off the microphone: check their microphone settings.');
@@ -432,7 +467,8 @@ export function startVoiceCapture(options = {}) {
   let chunks = [];
   let streamStartedAt = 0;
   let lastAliveAt = 0; // last frame with any sound at all on the current microphone
-  let recovery = 'none'; // 'none' | 'running' | 'done'
+  let recovery = 'none'; // 'none' | 'running' | 'muted' (waiting for the user to unmute) | 'done'
+  let mutedSince = 0;
   let rec = null;
   let recStarts = 0;
   let recEnded = Promise.resolve();
@@ -606,10 +642,69 @@ export function startVoiceCapture(options = {}) {
     diag.voicedMs = 0;
   };
 
+  /** Switch to another microphone that delivers sound (not when the user picked this one). */
+  async function tryOtherMicrophones() {
+    if (readPref(PREF_DEVICE_MANUAL)) return false;
+    const others = (await listMicrophones()).filter((m) => m.deviceId !== 'default' && m.deviceId !== 'communications'
+      && m.deviceId !== diag.deviceId && !(diag.groupId && m.groupId === diag.groupId));
+    for (const mic of others) {
+      if (finishing) return false;
+      diag.probed.push(mic.label);
+      // eslint-disable-next-line no-await-in-loop
+      const live = await probeMicrophone(mic.deviceId);
+      if (finishing) { live?.getTracks().forEach((t) => t.stop()); return false; }
+      if (live) {
+        diag.probed.pop();
+        diag.switchedFrom = diag.device || 'default microphone';
+        suspendRecognizer(); // it can only listen to the silent default microphone
+        setPreferredMic(mic.deviceId); // before attachStream, which reports the device to the UI
+        attachStream(live, 'raw');
+        writePref(PREF_MODE, '');
+        recovery = 'done';
+        listenFrom = Date.now();
+        onNotice({ kind: 'switched', message: `“${diag.switchedFrom}” was silent, so switched to “${mic.label}”. Please say that again.` });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The muted microphone has been unmuted: start this turn afresh. */
+  const resumeAfterUnmute = () => {
+    note('unmuted');
+    recovery = 'done';
+    startRecorder(); // drop the silence recorded while it was muted
+    listenFrom = Date.now();
+    lastVoiceAt = 0;
+    diag.voicedMs = 0;
+    if (recSuspended && Recognition && readPref(PREF_RECOGNIZER) !== 'off') {
+      recSuspended = false;
+      recDeadAt = 0;
+      recStarts = 0;
+      startRecognizer();
+    }
+    onNotice({ kind: 'unmuted', message: 'Microphone unmuted. Go ahead and speak.' });
+  };
+
   // The microphone has delivered nothing but digital zeros. Recover if we can.
   async function recoverDeadMicrophone() {
     recovery = 'running';
     note('dead-input');
+
+    // Muted by the operating system (Windows recording-device mute, usually the laptop's
+    // mic-mute key). Every capture mode of this microphone is muted too, and a web page
+    // can't unmute it: say how to, and carry on listening the moment it's unmuted.
+    if (diag.trackMuted) {
+      note('system-muted');
+      onNotice({ kind: 'muted', message: mutedNotice(diag) });
+      if (await tryOtherMicrophones()) return; // a headset or USB microphone may not be muted
+      if (finishing) return;
+      suspendRecognizer(); // restarted fresh once the microphone is unmuted
+      recovery = 'muted';
+      mutedSince = Date.now();
+      return;
+    }
+
     onNotice({ kind: 'checking', message: `No sound is coming from ${diag.device ? `“${diag.device}”` : 'the microphone'}. Checking…` });
 
     // 1. On some systems the browser's speech service and the recording can't share the
@@ -632,29 +727,8 @@ export function startVoiceCapture(options = {}) {
     }
 
     // 2. Try the other microphones (not when the user picked this one themselves).
-    if (!readPref(PREF_DEVICE_MANUAL)) {
-      const others = (await listMicrophones()).filter((m) => m.deviceId !== 'default' && m.deviceId !== 'communications'
-        && m.deviceId !== diag.deviceId && !(diag.groupId && m.groupId === diag.groupId));
-      for (const mic of others) {
-        if (finishing) return;
-        diag.probed.push(mic.label);
-        // eslint-disable-next-line no-await-in-loop
-        const live = await probeMicrophone(mic.deviceId);
-        if (finishing) { live?.getTracks().forEach((t) => t.stop()); return; }
-        if (live) {
-          diag.probed.pop();
-          diag.switchedFrom = diag.device || 'default microphone';
-          suspendRecognizer(); // it can only listen to the silent default microphone
-          setPreferredMic(mic.deviceId); // before attachStream, which reports the device to the UI
-          attachStream(live, 'raw');
-          writePref(PREF_MODE, '');
-          recovery = 'done';
-          listenFrom = Date.now();
-          onNotice({ kind: 'switched', message: `“${diag.switchedFrom}” was silent, so switched to “${mic.label}”. Please say that again.` });
-          return;
-        }
-      }
-    }
+    if (await tryOtherMicrophones()) return;
+    if (finishing) return;
 
     // 3. The same microphone, opened differently. Some laptop microphone arrays (DSP-backed
     //    ones such as Intel Smart Sound) deliver silence in one mode and sound in another,
@@ -702,12 +776,20 @@ export function startVoiceCapture(options = {}) {
         lastVoiceAt = now;
         if (diag.voicedMs >= MIN_VOICED_MS) markHeard();
       }
-      // Digital silence since this microphone opened, and the speech service hasn't heard anything either.
-      if (!lastAliveAt && recovery === 'none' && !recHeardSound && now - streamStartedAt >= DEAD_AFTER_MS) {
+      // Digital silence since this microphone opened, and the speech service hasn't heard anything
+      // either. A microphone the system reports as muted is handled at once.
+      const deadAfter = diag.trackMuted ? MUTED_DETECT_MS : DEAD_AFTER_MS;
+      if (!lastAliveAt && recovery === 'none' && !recHeardSound && now - streamStartedAt >= deadAfter) {
         recoverDeadMicrophone().catch((err) => { note(`recovery-failed:${err?.message}`); recovery = 'done'; finish('dead-input'); });
       }
     }
-    if (now - startedAt >= maxMs) return finish('max-length');
+    if (recovery === 'muted') {
+      // Unmuted: the system says so, or sound simply starts arriving.
+      if (!diag.trackMuted || lastAliveAt > mutedSince) resumeAfterUnmute();
+      else if (now - mutedSince >= MUTED_WAIT_MS) return finish('still-muted');
+      return undefined;
+    }
+    if (now - listenFrom >= maxMs) return finish('max-length');
     if (recovery === 'running') return undefined; // don't time out while switching microphones
     if (heard) {
       // The speaker paused: no speech-level audio and no new recogniser words for a while.
