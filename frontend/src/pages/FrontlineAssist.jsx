@@ -225,7 +225,7 @@ export default function FrontlineAssist() {
                     disabled={busy || (listening && !live) || (live && voice.state !== 'listening')}
                     aria-pressed={live}
                     data-mic={who}
-                    className={`py-3 rounded-lg text-sm font-medium flex items-center justify-center gap-2 border transition-all disabled:cursor-not-allowed ${live ? 'bg-risk-critical/15 border-risk-critical/40 text-risk-critical' : `${idleCls} disabled:opacity-50`}`}
+                    className={`py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-2 border transition-all disabled:cursor-not-allowed ${live ? 'bg-risk-critical/15 border-risk-critical/40 text-risk-critical' : `${idleCls} disabled:opacity-50`}`}
                   >
                     {live && voice.state === 'transcribing' ? <Spinner size={15} className="text-risk-critical" /> : live ? <MicOff size={16} /> : <Mic size={16} />} {label}
                   </button>

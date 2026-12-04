@@ -19,6 +19,7 @@ const ComplaintInsights = lazy(() => import('./pages/ComplaintInsights'));
 const Customer360 = lazy(() => import('./pages/Customer360'));
 const FrontlineAssist = lazy(() => import('./pages/FrontlineAssist'));
 const Outreach = lazy(() => import('./pages/Outreach'));
+const WhatsAppBot = lazy(() => import('./pages/WhatsAppBot'));
 
 export default function App() {
   return (
@@ -49,6 +50,7 @@ export default function App() {
               <Route path="/complaints/insights" element={<ComplaintInsights />} />
               <Route path="/assistant" element={<Assistant />} />
               <Route path="/frontline" element={<FrontlineAssist />} />
+              <Route path="/whatsapp" element={<WhatsAppBot />} />
               <Route path="/blockchain" element={<Blockchain />} />
               <Route path="*" element={<Navigate to="/overview" replace />} />
             </Route>

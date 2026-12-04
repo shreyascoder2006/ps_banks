@@ -44,7 +44,7 @@ export default function BranchMap() {
   return (
     <div className="relative">
       {rings?.length > 0 && <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="mx-auto mb-2 h-44 w-full">
-        {paths.map((d, i) => <path key={i} d={d} fill="rgba(142,216,255,0.05)" stroke="rgba(142,216,255,0.35)" strokeWidth="1" />)}
+        {paths.map((d, i) => <path key={i} d={d} fill="rgba(184,241,77,0.04)" stroke="rgba(184,241,77,0.3)" strokeWidth="1" />)}
         {branches.map((b) => {
           const geo = BRANCH_GEO[b.branch];
           if (!geo) return null;

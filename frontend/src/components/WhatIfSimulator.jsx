@@ -74,7 +74,7 @@ export default function WhatIfSimulator({ customerId, baseline }) {
 
       {error && <p className="text-sm text-risk-critical" role="status">The scenario could not be calculated. Adjust an input or reset to try again.</p>}
       {result && (
-        <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3 flex items-center justify-between">
+        <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 flex items-center justify-between">
           <div className="text-center">
             <div className="text-xs text-gray-500">Now</div>
             <div className="text-lg font-semibold tabular-nums" style={{ color: RISK_COLORS[result.baselineLevel] }}>{result.baselineRisk}<span className="text-xs text-gray-400">/100</span></div>

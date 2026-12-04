@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T01:19:35+00:00",
+  "title": "Design System: Aurus",
+  "extensions": {
+    "colorMeta": {
+      "volt": {
+        "role": "primary",
+        "displayName": "Volt",
+        "canonical": "#b8f14d",
+        "tonalRamp": [
+          "#1c2608",
+          "#2f420d",
+          "#4a6a14",
+          "#7fb32a",
+          "#b8f14d",
+          "#cbf77a",
+          "#d7ff8a",
+          "#effcd6"
+        ]
+      },
+      "volt-light": {
+        "role": "primary",
+        "displayName": "Volt Light",
+        "canonical": "#d7ff8a",
+        "tonalRamp": [
+          "#1c2608",
+          "#2f420d",
+          "#4a6a14",
+          "#7fb32a",
+          "#b8f14d",
+          "#cbf77a",
+          "#d7ff8a",
+          "#effcd6"
+        ]
+      },
+      "volt-ink": {
+        "role": "primary",
+        "displayName": "Volt Ink",
+        "canonical": "#101502",
+        "tonalRamp": [
+          "#1c2608",
+          "#2f420d",
+          "#4a6a14",
+          "#7fb32a",
+          "#b8f14d",
+          "#cbf77a",
+          "#d7ff8a",
+          "#effcd6"
+        ]
+      },
+      "horizon-highlight": {
+        "role": "primary",
+        "displayName": "Horizon Highlight",
+        "canonical": "#e7ffa3",
+        "tonalRamp": [
+          "#1c2608",
+          "#2f420d",
+          "#4a6a14",
+          "#7fb32a",
+          "#b8f14d",
+          "#cbf77a",
+          "#d7ff8a",
+          "#effcd6"
+        ]
+      },
+      "risk-critical": {
+        "role": "tertiary",
+        "displayName": "Risk Rose",
+        "canonical": "#ff8b9b",
+        "tonalRamp": [
+          "#331c1f",
+          "#66383e",
+          "#99535d",
+          "#cc6f7c",
+          "#ff8b9b",
+          "#ffaeb9",
+          "#ffcbd2",
+          "#ffe8eb"
+        ]
+      },
+      "risk-high": {
+        "role": "tertiary",
+        "displayName": "Risk Amber",
+        "canonical": "#f6c578",
+        "tonalRamp": [
+          "#312718",
+          "#624f30",
+          "#947648",
+          "#c59e60",
+          "#f6c578",
+          "#f9d6a0",
+          "#fbe5c2",
+          "#fdf3e4"
+        ]
+      },
+      "risk-medium": {
+        "role": "tertiary",
+        "displayName": "Risk Sky",
+        "canonical": "#9fc4fa",
+        "tonalRamp": [
+          "#202732",
+          "#404e64",
+          "#5f7696",
+          "#7f9dc8",
+          "#9fc4fa",
+          "#bcd6fc",
+          "#d4e4fd",
+          "#ecf3fe"
+        ]
+      },
+      "risk-low": {
+        "role": "tertiary",
+        "displayName": "Risk Teal",
+        "canonical": "#6bdbad",
+        "tonalRamp": [
+          "#152c23",
+          "#2b5845",
+          "#408368",
+          "#56af8a",
+          "#6bdbad",
+          "#97e6c6",
+          "#bcefda",
+          "#e1f8ef"
+        ]
+      },
+      "chart-blue": {
+        "role": "tertiary",
+        "displayName": "Chart Blue",
+        "canonical": "#78a8f4",
+        "tonalRamp": [
+          "#182231",
+          "#304362",
+          "#486592",
+          "#6086c3",
+          "#78a8f4",
+          "#a0c2f7",
+          "#c2d8fa",
+          "#e4eefd"
+        ]
+      },
+      "coal": {
+        "role": "neutral",
+        "displayName": "Coal",
+        "canonical": "#060607",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "rail-coal": {
+        "role": "neutral",
+        "displayName": "Rail Coal",
+        "canonical": "#08090a",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#0e0f11",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "graphite-raised": {
+        "role": "neutral",
+        "displayName": "Graphite Raised",
+        "canonical": "#16181c",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "graphite-edge": {
+        "role": "neutral",
+        "displayName": "Graphite Edge",
+        "canonical": "#24272c",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(255, 255, 255, 0.08)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.02)",
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.04)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.10)",
+          "rgba(255,255,255,0.12)"
+        ]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Zinc 300",
+        "canonical": "#e4e4e7",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Zinc 400",
+        "canonical": "#c4c4cb",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "text-subtle": {
+        "role": "neutral",
+        "displayName": "Zinc 500",
+        "canonical": "#a1a1aa",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      },
+      "text-faint": {
+        "role": "neutral",
+        "displayName": "Zinc 600",
+        "canonical": "#8b8b94",
+        "tonalRamp": [
+          "#060607",
+          "#08090a",
+          "#0e0f11",
+          "#16181c",
+          "#24272c",
+          "#3a3e45",
+          "#8b8b94",
+          "#e4e4e7"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles only, one per route; 2rem below 640px, 2.6rem above."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Stat values and lead figures; 1.75rem below 640px, 2rem above."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Table cells, activity rows, panel copy; tabular numerals."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase tracked capitals for stat labels, table headers (0.1em), nav group titles and panel section labels. Never an eyebrow above a heading."
+      }
+    },
+    "shadows": [
+      {
+        "name": "volt-glow-rest",
+        "value": "0 6px 20px -10px rgb(184 241 77 / 0.8)",
+        "purpose": "Primary button at rest."
+      },
+      {
+        "name": "volt-glow-lift",
+        "value": "0 10px 26px -10px rgb(184 241 77 / 0.9)",
+        "purpose": "Primary button on hover."
+      },
+      {
+        "name": "volt-glow-nav",
+        "value": "0 8px 24px -12px rgb(184 241 77 / 0.85)",
+        "purpose": "Active nav pill."
+      },
+      {
+        "name": "volt-glow-launcher",
+        "value": "0 14px 40px -12px rgb(184 241 77 / 0.75)",
+        "purpose": "Ask Aurus phone launcher."
+      },
+      {
+        "name": "float",
+        "value": "0 24px 60px -20px rgb(0 0 0 / 0.85)",
+        "purpose": "Running tour card."
+      },
+      {
+        "name": "overlay",
+        "value": "0 30px 80px -20px rgb(0 0 0 / 0.8)",
+        "purpose": "Modals."
+      },
+      {
+        "name": "overlay-deep",
+        "value": "0 30px 90px -20px rgb(0 0 0 / 0.9)",
+        "purpose": "Ask Aurus panel."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Horizon sweep and Ask Aurus panel entrance."
+      },
+      {
+        "name": "duration-state",
+        "value": "200ms",
+        "purpose": "Colour, background and 1px hover-lift transitions on controls."
+      },
+      {
+        "name": "horizon-sweep",
+        "value": "1.1s cubic-bezier(0.16, 1, 0.3, 1), once per live event, at most once a second",
+        "purpose": "The signature: a bright highlight crossing the horizon line under the top bar."
+      },
+      {
+        "name": "horizon-offline",
+        "value": "opacity 400ms ease-out to 0.15",
+        "purpose": "Horizon dims while events are disconnected."
+      },
+      {
+        "name": "ask-in",
+        "value": "260ms, translateY(-8px) scale(0.98) to rest",
+        "purpose": "Ask Aurus panel entrance, origin top right."
+      },
+      {
+        "name": "press",
+        "value": "translateY(0) scale(0.98)",
+        "purpose": "Active state of pill buttons."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all animation and transition durations 0.01ms",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xs",
+        "value": "400px"
+      },
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "metrics-4up",
+        "value": "920px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "overview-side",
+        "value": "1080px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid volt pill for the one main action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Run campaign</button>",
+      "css": ".ds-btn-primary{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border:0;border-radius:9999px;background:#b8f14d;color:#101502;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px -10px rgb(184 241 77 / 0.8);transition:background-color 200ms,transform 200ms,box-shadow 200ms}.ds-btn-primary:hover{background:#d7ff8a;transform:translateY(-1px);box-shadow:0 10px 26px -10px rgb(184 241 77 / 0.9)}.ds-btn-primary:active{transform:scale(0.98)}.ds-btn-primary:focus-visible{outline:2px solid #b8f14d;outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Ringed translucent pill for secondary actions.",
+      "html": "<button class=\"ds-btn-ghost\">Simulate activity</button>",
+      "css": ".ds-btn-ghost{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px;border:1px solid rgba(255,255,255,0.12);border-radius:9999px;background:rgba(255,255,255,0.04);color:#e4e4e7;font-size:14px;font-weight:500;cursor:pointer;transition:background-color 200ms,border-color 200ms,color 200ms,transform 200ms}.ds-btn-ghost:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.2);color:#fff;transform:translateY(-1px)}.ds-btn-ghost:active{transform:scale(0.98)}.ds-btn-ghost:focus-visible{outline:2px solid #b8f14d;outline-offset:3px}"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "Ghost recipe as a 36px circle.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Notifications\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/></svg></button>",
+      "css": ".ds-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid rgba(255,255,255,0.12);border-radius:9999px;background:rgba(255,255,255,0.04);color:#e4e4e7;cursor:pointer;transition:background-color 200ms,border-color 200ms,color 200ms}.ds-icon-btn:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.2);color:#fff}.ds-icon-btn:focus-visible{outline:2px solid #b8f14d;outline-offset:3px}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Translucent 12px field; the volt border is its focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Who should I call first?\">",
+      "css": ".ds-input{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;width:100%;min-height:36px;padding:0 14px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;background:rgba(255,255,255,0.03);color:#fff;font-size:14px;caret-color:#b8f14d;outline:none;transition:border-color 200ms,background-color 200ms}.ds-input::placeholder{color:#a1a1aa}.ds-input:hover{border-color:rgba(255,255,255,0.16)}.ds-input:focus{border-color:rgba(184,241,77,0.7);background:rgba(255,255,255,0.05)}"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Grouped pill links in the left rail; the active route is a solid volt pill.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link\" aria-current=\"page\" href=\"#\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Overview</span></a><p class=\"ds-nav-group\">Customer management</p><a class=\"ds-nav-link\" href=\"#\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></svg><span>Customer Retention</span></a></nav>",
+      "css": ".ds-nav{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;display:grid;gap:2px;width:232px;padding:16px 12px;background:radial-gradient(130% 42% at 0% 0%,rgb(184 241 77 / 0.075),transparent 62%),#08090a}.ds-nav-group{margin:12px 0 0;padding:0 12px 6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.14em;color:#8b8b94}.ds-nav-link{display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 12px;border-radius:9999px;color:#c4c4cb;font-size:14px;font-weight:500;text-decoration:none;transition:background-color 200ms,color 200ms}.ds-nav-link svg{opacity:0.8}.ds-nav-link:hover{background:rgba(255,255,255,0.06);color:#fff}.ds-nav-link[aria-current=page]{background:#b8f14d;color:#101502;font-weight:600;box-shadow:0 8px 24px -12px rgb(184 241 77 / 0.85)}.ds-nav-link[aria-current=page] svg{opacity:1}.ds-nav-link:focus-visible{outline:2px solid #b8f14d;outline-offset:3px}"
+    },
+    {
+      "name": "Risk Badge",
+      "kind": "chip",
+      "refersTo": "badge-risk-critical",
+      "description": "Risk-level pill: 15% tint, 20% border, dot in current colour.",
+      "html": "<span class=\"ds-badge ds-badge-critical\"><i></i>98/100 Critical</span> <span class=\"ds-badge ds-badge-low\"><i></i>Low</span> <span class=\"ds-badge ds-badge-source\">Live data</span>",
+      "css": ".ds-badge{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:9999px;border:1px solid transparent;font-size:12px;font-weight:600}.ds-badge i{width:6px;height:6px;border-radius:9999px;background:currentColor}.ds-badge-critical{background:rgba(255,139,155,0.15);border-color:rgba(255,139,155,0.2);color:#ff8b9b}.ds-badge-low{background:rgba(107,219,173,0.15);border-color:rgba(107,219,173,0.2);color:#6bdbad}.ds-badge-source{background:rgba(255,255,255,0.1);color:#e4e4e7}"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Graphite KPI tile: tracked label, 900-weight figure, volt live dot when the figure moves in real time.",
+      "html": "<div class=\"ds-stat\"><p class=\"ds-stat-label\"><span>Customers at critical risk</span><span class=\"ds-live\"></span></p><p class=\"ds-stat-value\">1,322</p><p class=\"ds-stat-detail\">High and critical risk</p></div>",
+      "css": ".ds-stat{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;display:grid;gap:6px;min-height:108px;align-content:start;padding:20px;border:1px solid rgba(255,255,255,0.08);border-radius:16px;background:#0e0f11;color:#fff;max-width:260px}.ds-stat p{margin:0}.ds-stat-label{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:500;line-height:1.3;text-transform:uppercase;letter-spacing:0.14em;color:#c4c4cb}.ds-live{position:relative;flex:none;width:8px;height:8px;margin-top:2px;border-radius:9999px;background:#b8f14d}.ds-live::after{content:'';position:absolute;inset:0;border-radius:9999px;background:#b8f14d;opacity:0.6;animation:ds-ping 1s cubic-bezier(0,0,0.2,1) infinite}@keyframes ds-ping{75%,100%{transform:scale(2);opacity:0}}.ds-stat-value{font-size:2rem;font-weight:900;line-height:1.25;letter-spacing:-0.03em;font-variant-numeric:tabular-nums;color:#ff8b9b}.ds-stat-detail{font-size:12px;color:#a1a1aa}@media (prefers-reduced-motion:reduce){.ds-live::after{animation:none}}"
+    },
+    {
+      "name": "The Horizon",
+      "kind": "custom",
+      "refersTo": "horizon-highlight",
+      "description": "Signature 1px volt line under the top bar; sweeps once per live event, dims when offline. Hover the bar to preview the sweep.",
+      "html": "<div class=\"ds-bar\"><span class=\"ds-events\"><i></i>Events connected</span><span class=\"ds-horizon\"></span><span class=\"ds-horizon-glow\"></span></div>",
+      "css": ".ds-bar{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;position:relative;display:flex;align-items:center;justify-content:flex-end;min-height:64px;padding:0 24px;background:#060607;color:#c4c4cb;font-size:12px}.ds-events{display:inline-flex;align-items:center;gap:8px}.ds-events i{width:8px;height:8px;border-radius:9999px;background:#b8f14d}.ds-horizon{position:absolute;left:0;right:0;bottom:-1px;height:1px;overflow:hidden;background:linear-gradient(90deg,transparent 0%,rgb(184 241 77 / 0.55) 30%,#e7ffa3 50%,rgb(184 241 77 / 0.55) 70%,transparent 100%)}.ds-horizon::after{content:'';position:absolute;top:-1px;bottom:-1px;left:0;width:22%;background:linear-gradient(90deg,transparent,#f2ffd0,transparent);opacity:0;transform:translateX(-100%)}.ds-bar:hover .ds-horizon::after{animation:ds-sweep 1.1s cubic-bezier(0.16,1,0.3,1) both}.ds-horizon-glow{position:absolute;left:22%;right:22%;bottom:-8px;height:16px;border-radius:50%;background:rgb(184 241 77 / 0.45);filter:blur(24px);opacity:0.5;pointer-events:none}@keyframes ds-sweep{0%{opacity:0;transform:translateX(-100%)}15%{opacity:1}100%{opacity:0;transform:translateX(460%)}}"
+    },
+    {
+      "name": "Tour Start",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet text pill with a volt play icon, placed in the rail footer and phone menu; never floating.",
+      "html": "<button class=\"ds-tour-start\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg> Take the 1-minute tour</button>",
+      "css": ".ds-tour-start{font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 8px;border:0;border-radius:9999px;background:transparent;color:#e4e4e7;font-size:14px;font-weight:600;cursor:pointer;transition:color 200ms}.ds-tour-start svg{color:#b8f14d}.ds-tour-start:hover{color:#fff}.ds-tour-start:focus-visible{outline:2px solid #b8f14d;outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Shift Under the Horizon",
+    "overview": "**Creative North Star: \"The Night Shift Under the Horizon\"**\n\nThe console is the landing page's night put to work. The same coal ground, the same graphite panels with hairline edges, the same volt green and the same heavy Inter carry from the public page into the staff workspace, so opening the console reads as the same product rather than a template behind a nice homepage. Where the landing page draws a glowing volt horizon over a globe, the console draws that horizon as a single thin line under the top bar; it brightens and sweeps once when a live event lands, and dims while events are disconnected.\n\nThe surface is dense and operational: grouped navigation in a left rail, a sticky blurred top bar, black-weight page titles, then tables, figures and charts on graphite cards. Colour is almost absent. Volt is reserved for what you can press, what is selected, and what is live (the events dot, the pinging dot on real-time figures, the horizon); red, amber, blue and teal appear only where they mean a risk level. Everything else is white, five greys and transparency over coal.\n\nThe build rejects the grey admin shell with a sky-blue accent and serif headings that preceded it.",
+    "keyCharacteristics": [
+      "Coal ground, graphite cards, white hairlines at 7 to 12% opacity; depth by tone, not by shadow.",
+      "One family, Inter, set at 900 with tight negative tracking for titles and figures, 400 to 600 for UI.",
+      "Volt as the only brand colour, always solid with dark ink on it when it is a fill.",
+      "Pills for every control: buttons, nav items, badges, segmented toggles, the Ask Aurus trigger.",
+      "Small tracked capitals as the label voice for stats, table headers and nav groups.",
+      "The horizon: a 1px volt line under the top bar that sweeps on live events."
+    ],
+    "rules": [
+      {
+        "name": "The Volt Means Go Rule",
+        "body": "Volt appears only on what can be pressed, what is selected, and what is live. A decorative volt border, heading or icon tint on static content breaks the signal. Live is volt, critical is rose: a figure can be both, but the live dot never turns red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Risk Colours Mean Risk Rule",
+        "body": "Rose, amber, sky and teal are risk levels. They are never used for decoration, category colour or branding; a figure turns rose only when it counts critical-risk customers.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heavy Or Quiet Rule",
+        "body": "Type is either 800 to 900 and tight, or 400 to 600 and neutral. Nothing sits at a timid 700 headline size between them except card titles at 15px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Label Is Not An Eyebrow Rule",
+        "body": "Tracked capitals name a stat, a column or a panel section. They never sit above a page title or card heading as a decorative kicker.",
+        "section": "typography"
+      },
+      {
+        "name": "The Light Not Weight Rule",
+        "body": "A coloured shadow is always volt and always sits under a volt fill. Grey or offset drop shadows on cards are not part of this world.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** put Volt Ink on every volt fill and keep volt for action, selection and live state only.",
+      "**Do** set page titles and lead figures in Inter 900 with negative tracking (-0.035em titles, -0.03em figures) and tabular numerals.",
+      "**Do** build containers as Graphite on Coal with an 8% white hairline and 16px corners; reach for Graphite Raised and a dark Overlay shadow only for things that float.",
+      "**Do** make every control a pill: primary volt, ghost at white 4% with a 12% border.",
+      "**Do** label stats, table columns and nav groups in 11px tracked capitals, and tag every derived or AI figure with its source badge.",
+      "**Do** mark anything live with volt (dot, ping, horizon) and keep secondary actions like the tour start in the rail footer rather than floating them over content.",
+      "**Do** let the horizon be the only ambient motion, and keep every animation inside the reduced-motion override."
+    ],
+    "donts": [
+      "**Don't** return to the grey admin shell with a sky-blue accent or serif headings; the console uses Inter only.",
+      "**Don't** use risk rose, amber, sky or teal for anything that is not a risk level or a source warning.",
+      "**Don't** shadow cards, or use grey, offset or hard-edged drop shadows; coloured glow is volt and lives under volt fills.",
+      "**Don't** place tracked-capital labels above page titles or card headings as eyebrows.",
+      "**Don't** introduce a second accent; the landing page's flame orange and its display and script faces stay on the landing page.",
+      "**Don't** add square or slightly rounded buttons; controls are pills, containers are 12 to 24px rectangles."
+    ]
+  }
+}

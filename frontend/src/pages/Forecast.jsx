@@ -59,7 +59,7 @@ export default function Forecast() {
         label: 'Historical tenure groups',
         data: historyLine,
         borderColor: chartColors.accent,
-        backgroundColor: 'rgba(142,216,255,0.08)',
+        backgroundColor: 'rgba(184,241,77,0.08)',
         pointBackgroundColor: chartColors.accent,
         pointRadius: 3,
         fill: true,

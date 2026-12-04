@@ -77,7 +77,7 @@ export default function OutreachPanel({ customerId, onTriggered }) {
             <p className="mt-1 text-xs text-gray-400">Offer · {recommendation.offerType}</p>
           </div>
           {result ? (
-            <div className="rounded-md border border-surface-edge px-3 py-2 text-sm" role="status">
+            <div className="rounded-xl border border-surface-edge px-3 py-2 text-sm" role="status">
               <p className="font-semibold">Follow-up #{result.action.id} logged.</p>
               <p className="mt-1 text-xs text-gray-400">{auditStatusLabel(result.audit?.status)}</p>
               {result.audit?.tx_hash && <p className="mt-1 break-all font-mono text-xs text-gray-400">{result.audit.tx_hash}</p>}

@@ -1,11 +1,13 @@
 import {
   BarChart3, ClipboardCheck, Compass, Headphones, LayoutDashboard, LineChart,
-  ListChecks, MessageSquare, Scale, TrendingUp, Users, Wallet,
+  ListChecks, MessageCircle, MessageSquare, Scale, TrendingUp, Users,
 } from 'lucide-react';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { prefetchPagesWhenIdle, prefetchRoute } from '../lib/prefetch';
-import StoryMode from './StoryMode';
+import AskAurus from './AskAurus';
+import LogoMark from './LogoMark';
+import StoryMode, { TourStartButton } from './StoryMode';
 import TopBar from './TopBar';
 
 const NAV_GROUPS = [
@@ -24,6 +26,7 @@ const NAV_GROUPS = [
     { to: '/complaints', label: 'Complaints', icon: MessageSquare },
     { to: '/assistant', label: 'Policy Help', icon: Scale },
     { to: '/frontline', label: 'Language Support', icon: Headphones },
+    { to: '/whatsapp', label: 'WhatsApp Bot', icon: MessageCircle },
     { to: '/blockchain', label: 'Audit Trail', icon: ClipboardCheck },
   ] },
 ];
@@ -76,11 +79,14 @@ export default function Layout() {
     <div className="workspace">
       <a href="#main-content" className="skip-link">Skip to content</a>
       <aside className="workspace-rail">
-        <Link to="/" className="workspace-brand">
-          <span className="brand-mark" aria-hidden="true"><Wallet size={19} /></span>
-          <span>Aurus</span>
+        <Link to="/" className="workspace-brand" aria-label="Aurus home">
+          <LogoMark className="size-8" />
+          <span className="brand-word">AURUS</span>
         </Link>
         <WorkspaceNav label="Main navigation" />
+        <div className="rail-foot">
+          <TourStartButton />
+        </div>
       </aside>
       <div className="workspace-main">
         <TopBar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((open) => !open)} />
@@ -95,6 +101,9 @@ export default function Layout() {
             setMenuOpen(false);
             main.current?.focus({ preventScroll: true });
           }} />
+          <div className="border-t border-white/[0.07] px-4 py-3">
+            <TourStartButton onStart={() => setMenuOpen(false)} />
+          </div>
         </div>
         <main ref={main} id="main-content" className="workspace-content" tabIndex={-1}>
           <StoryMode />
@@ -103,6 +112,7 @@ export default function Layout() {
           </Suspense>
         </main>
       </div>
+      <AskAurus />
     </div>
   );
 }

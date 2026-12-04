@@ -19,3 +19,6 @@ frontend/.env
 
 # Claude Code (machine-specific settings)
 .claude/settings.local.json
+
+# Taste skill (40 MB of example assets): restore with `npx skills add Leonxlnx/taste-skill`, pinned in skills-lock.json
+.claude/skills/design-taste-frontend/

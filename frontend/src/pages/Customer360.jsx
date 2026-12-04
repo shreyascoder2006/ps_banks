@@ -67,7 +67,7 @@ export default function Customer360() {
       </Link>
       <PageHeader
         title={`${data.surname} · ${data.accountNo}`}
-        subtitle={`${data.branch} · ${data.segment.replace('_', ' ')} · ${data.geography} · joined ${new Date().getFullYear() - data.tenure}`}
+        subtitle={`${data.branch} · ${data.segment.replace('_', ' ')} · joined ${new Date().getFullYear() - data.tenure}`}
         action={<span><RiskBadge level={data.churnRiskLevel}>{data.churnRiskScore.toFixed(1)}/100 {data.churnRiskLevel}</RiskBadge></span>}
       />
 
@@ -99,7 +99,7 @@ export default function Customer360() {
                 </li>
               ))}
             </ul>
-            <div className="mt-3 rounded-lg bg-accent/[0.06] border border-accent/10 px-3 py-2 text-sm">
+            <div className="mt-3 rounded-xl bg-accent/[0.06] border border-accent/10 px-3 py-2 text-sm">
               <span className="text-accent/70 text-xs font-semibold">Recommended action</span>
               <div className="text-white">{data.recommendedAction}</div>
             </div>

@@ -38,7 +38,7 @@ function ComponentRow({ meta, comp }) {
   const Icon = meta.icon;
   return (
     <div className="flex items-center gap-3 py-3 border-t border-white/[0.05] first:border-t-0">
-      <div className="w-9 h-9 rounded-lg bg-white/[0.04] flex items-center justify-center shrink-0">
+      <div className="w-9 h-9 rounded-xl bg-white/[0.04] flex items-center justify-center shrink-0">
         <Icon size={15} className="text-gray-400" />
       </div>
       <div className="flex-1 min-w-0">

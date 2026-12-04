@@ -111,7 +111,7 @@ function CampaignModal({ body, onClose }) {
           </p>
 
           {preview.sample.length > 0 && (
-            <div className="mb-3 overflow-hidden rounded-md border border-surface-edge">
+            <div className="mb-3 overflow-hidden rounded-xl border border-surface-edge">
               <div className="table-scroll" tabIndex={0} role="region" aria-label="Sample of the group">
                 <table className="table-modern">
                   <thead><tr><th scope="col">Customer</th><th scope="col">Email</th><th scope="col">Segment</th></tr></thead>
@@ -175,7 +175,7 @@ function Callout({ tone, children }) {
     ? 'border-risk-critical/40 bg-risk-critical/10 text-risk-critical'
     : 'border-risk-high/40 bg-risk-high/10 text-risk-high';
   return (
-    <div className={`mb-2 flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs ${cls}`} role="status">
+    <div className={`mb-2 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs ${cls}`} role="status">
       <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1 leading-relaxed text-gray-300 [&_code]:break-words [&_code]:font-mono [&_code]:text-white">{children}</div>
     </div>

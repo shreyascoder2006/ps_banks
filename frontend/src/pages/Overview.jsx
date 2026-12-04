@@ -123,7 +123,7 @@ export default function Overview() {
       />
 
       <div className="metrics-grid mb-5 sm:mb-7">
-        <StatCard label="Customers at critical risk" value={stats ? wholeNumber.format(stats.byRiskLevel.critical) : '—'} tone="red" />
+        <StatCard label="Customers at critical risk" value={stats ? wholeNumber.format(stats.byRiskLevel.critical) : '—'} tone="red" live />
         <StatCard label="At-risk customer balances" value={stats ? inCrore(stats.balanceAtRisk) : '—'} sub="High and critical risk" />
         <StatCard label="Open complaints" value={openComplaints ?? '—'} sub={cases.error ? 'Complaint data unavailable' : undefined} />
         <StatCard label="Total customer balance" value={stats ? inCrore(stats.totalBalance) : '—'} sub={stats ? `${wholeNumber.format(stats.total)} customers` : undefined} />

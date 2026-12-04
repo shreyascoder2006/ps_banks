@@ -162,7 +162,7 @@ export default function Assistant() {
                 aria-label={voice.active ? 'Stop and send voice question' : 'Ask by voice'}
                 title={voice.active ? 'Stop & send' : 'Ask by voice'}
                 data-mic="assistant"
-                className={`px-3 flex items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${voice.active ? 'border-risk-critical/40 bg-risk-critical/15 text-risk-critical' : 'border-gray-600/70 bg-surface text-gray-300 hover:border-accent/50 hover:text-accent'}`}
+                className={`icon-button size-11 disabled:cursor-not-allowed disabled:opacity-50 ${voice.active ? 'border-risk-critical/40 bg-risk-critical/15 text-risk-critical hover:text-risk-critical' : 'hover:border-accent/50 hover:text-accent'}`}
               >
                 {voice.state === 'transcribing' ? <Spinner size={14} className="text-risk-critical" /> : voice.active ? <MicOff size={15} /> : <Mic size={15} />}
               </button>

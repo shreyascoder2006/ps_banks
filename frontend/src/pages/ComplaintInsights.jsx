@@ -72,7 +72,7 @@ export default function ComplaintInsights() {
       />
 
       {exportResult && (
-        <div className={` mb-4 rounded-lg border px-4 py-3 text-sm flex items-center gap-3 ${exportResult.audit?.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+        <div className={` mb-4 rounded-xl border px-4 py-3 text-sm flex items-center gap-3 ${exportResult.audit?.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
           <ShieldCheck size={16} className={exportResult.audit?.status === 'stored' ? 'text-risk-low' : 'text-gray-500'} />
           <span className="text-gray-200">Exported <span className="text-accent font-semibold">{exportResult.case_count}</span> reportable case(s) · {auditStatusLabel(exportResult.audit?.status)}</span>
           {exportResult.audit?.tx_hash && <span className="text-gray-500 font-mono text-xs truncate">tx {exportResult.audit.tx_hash}</span>}

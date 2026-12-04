@@ -90,7 +90,7 @@ function Board({ complaints, now, onMove, onOpen, selectedId, movingId }) {
                     e.dataTransfer.effectAllowed = 'move';
                   }}
                   onClick={() => onOpen(c)}
-                  className={`block w-full rounded-md border p-2.5 text-left transition-colors ${
+                  className={`block w-full rounded-xl border p-2.5 text-left transition-colors ${
                     selectedId === c.id ? 'bg-accent/[0.10] border-accent/30' : 'bg-white/[0.03] border-white/[0.06] hover:border-white/20'
                   } ${movingId === c.id ? 'opacity-40' : ''} ${sla.breached ? 'ring-1 ring-risk-critical/40' : ''}`}
                 >
@@ -290,9 +290,9 @@ export default function Complaints() {
       )}
 
       <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <div className="flex rounded-lg overflow-hidden border border-white/10">
-          <button type="button" aria-pressed={view === 'inbox'} onClick={() => setView('inbox')} className={`px-3 py-1.5 text-xs flex items-center gap-1.5 ${view === 'inbox' ? 'bg-accent text-canvas' : 'text-gray-400 hover:bg-white/[0.05]'}`}><List size={13} /> Inbox</button>
-          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')} className={`px-3 py-1.5 text-xs flex items-center gap-1.5 ${view === 'board' ? 'bg-accent text-canvas' : 'text-gray-400 hover:bg-white/[0.05]'}`}><KanbanSquare size={13} /> Board</button>
+        <div className="seg" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === 'inbox'} onClick={() => setView('inbox')} className="inline-flex items-center gap-1.5"><List size={13} aria-hidden="true" /> Inbox</button>
+          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')} className="inline-flex items-center gap-1.5"><KanbanSquare size={13} aria-hidden="true" /> Board</button>
         </div>
         {view === 'inbox' && ['', ...STATUSES].map((s) => (
           <button
@@ -349,7 +349,7 @@ export default function Complaints() {
               return (
                 <div
                   key={c.id}
-                  className={`flex items-start gap-2 px-2 py-2.5 rounded-lg mb-1 transition-colors ${
+                  className={`flex items-start gap-2 px-2 py-2.5 rounded-xl mb-1 transition-colors ${
                     selected === c.id ? 'bg-accent/[0.10] border border-accent/20' : 'hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
@@ -443,7 +443,7 @@ export default function Complaints() {
               </div>
 
               {audit && (
-                <div className={` rounded-lg border p-3 text-xs flex items-start gap-2 ${audit.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+                <div className={` rounded-xl border p-3 text-xs flex items-start gap-2 ${audit.status === 'stored' ? 'bg-risk-low/[0.06] border-risk-low/20' : 'bg-white/[0.03] border-white/[0.06]'}`}>
                   <ShieldCheck size={14} className={audit.status === 'stored' ? 'text-risk-low mt-0.5' : 'text-gray-500 mt-0.5'} />
                   <div className="min-w-0">
                     <div className="text-gray-200 font-medium">{auditStatusLabel(audit.status)}</div>
@@ -454,7 +454,7 @@ export default function Complaints() {
               )}
 
               {detail.aiAnalysis && (
-                <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-4">
+                <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <Bot size={14} className="text-accent" />
                     <span className="kicker">AI analysis</span>
@@ -474,7 +474,7 @@ export default function Complaints() {
               )}
 
               {detail.related?.length > 0 && (
-                <div className="rounded-lg bg-risk-high/[0.05] border border-risk-high/20 p-4">
+                <div className="rounded-xl bg-risk-high/[0.05] border border-risk-high/20 p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <Copy size={14} className="text-risk-high" />
                     <span className="kicker">Possible duplicates / related</span>
@@ -482,7 +482,7 @@ export default function Complaints() {
                   </div>
                   <div className="space-y-1.5">
                     {detail.related.map((r) => (
-                      <button key={r.id} onClick={() => select(r)} className="w-full text-left flex items-center gap-3 text-sm hover:bg-white/[0.04] rounded-md px-2 py-1.5 transition-colors">
+                      <button key={r.id} onClick={() => select(r)} className="w-full text-left flex items-center gap-3 text-sm hover:bg-white/[0.04] rounded-xl px-2 py-1.5 transition-colors">
                         <span className="font-mono text-xs text-gray-500">{r.id}</span>
                         <span className="text-gray-200 flex-1 truncate">{r.subject}</span>
                         {r.sameCustomer && <span className="badge bg-risk-high/15 text-risk-high">same customer</span>}
@@ -495,7 +495,7 @@ export default function Complaints() {
               )}
 
               {detail.draftResponse && (
-                <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-4">
+                <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <FileEdit size={14} className="text-accent" />
                     <span className="kicker">Draft response</span>
@@ -515,7 +515,7 @@ export default function Complaints() {
                   {detail.messages.map((m) => (
                     <div
                       key={m.id}
-                      className={`text-sm px-3 py-2 rounded-lg ${
+                      className={`text-sm px-3 py-2 rounded-xl ${
                         m.author === 'customer' ? 'bg-white/[0.04] text-gray-200'
                           : m.author === 'agent' ? 'bg-accent/[0.10] text-white ml-8'
                           : 'text-gray-500 text-xs italic'

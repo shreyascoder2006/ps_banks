@@ -92,7 +92,7 @@ export default function Outreach() {
       </div>}
 
       {retrain && (
-        <div className=" mb-4 rounded-lg bg-risk-low/[0.06] border border-risk-low/20 px-4 py-3 text-sm text-gray-200 flex items-center gap-3">
+        <div className=" mb-4 rounded-xl bg-risk-low/[0.06] border border-risk-low/20 px-4 py-3 text-sm text-gray-200 flex items-center gap-3">
           <BrainCircuit size={16} className="text-risk-low" />
           Model retrained with <span className="text-accent font-semibold">{retrain.feedback_rows_used}</span> outcome-labelled customer(s) ·
           AUC {retrain.auc.toFixed(3)} · accuracy {(retrain.accuracy * 100).toFixed(1)}% · {new Date(retrain.trained_at).toLocaleTimeString()}

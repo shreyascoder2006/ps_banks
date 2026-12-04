@@ -36,7 +36,7 @@ function VoiceError({ voice, className }) {
     <div
       role={info ? 'status' : 'alert'}
       data-voice-error={err.code}
-      className={`rounded-md border px-3 py-2.5 ${info ? 'border-surface-edge bg-surface-raised' : 'border-risk-critical/30 bg-risk-critical/[0.06]'} ${className}`}
+      className={`rounded-xl border px-3 py-2.5 ${info ? 'border-surface-edge bg-surface-raised' : 'border-risk-critical/30 bg-risk-critical/[0.06]'} ${className}`}
     >
       <div className="flex items-start gap-2.5">
         {info
@@ -127,7 +127,7 @@ export default function VoiceMeter({ voice, showInterim = true, className = '' }
   if (listening && voice.notice) hint = voice.notice.message;
 
   return (
-    <div className={`rounded-md border border-surface-edge bg-surface-raised px-3 py-2.5 ${className}`} data-voice-state={voice.state}>
+    <div className={`rounded-xl border border-surface-edge bg-surface-raised px-3 py-2.5 ${className}`} data-voice-state={voice.state}>
       <div className="flex items-center gap-3">
         <span className={`size-2.5 shrink-0 rounded-full ${transcribing ? 'bg-accent' : 'bg-risk-critical motion-safe:animate-pulse'}`} aria-hidden="true" />
         <div className="flex h-7 items-center gap-[3px]" aria-hidden="true" data-voice-meter>

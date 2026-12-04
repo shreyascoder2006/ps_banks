@@ -172,10 +172,10 @@ export default function Segments() {
           </div>
           <button type="submit" className="btn-primary px-5 text-sm">Lookup</button>
         </form>
-        {error && <div className="px-3 py-2 rounded-lg bg-risk-critical/10 border border-risk-critical/20 text-red-300 text-sm">{error}</div>}
+        {error && <div className="px-3 py-2 rounded-xl bg-risk-critical/10 border border-risk-critical/20 text-red-300 text-sm">{error}</div>}
         {offer && (
-          <div className=" grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 items-start rounded-lg bg-white/[0.03] border border-white/[0.06] p-4">
-            <div className="w-11 h-11 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center"><Coins size={18} className="text-accent" /></div>
+          <div className=" grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 items-start rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
+            <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center"><Coins size={18} className="text-accent" /></div>
             <div>
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <span className="text-white font-semibold">{offer.segment}</span>

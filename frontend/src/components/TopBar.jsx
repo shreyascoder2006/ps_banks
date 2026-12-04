@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useRealtime } from '../lib/realtime';
 import { RiskBadge } from './Badge';
+import LogoMark from './LogoMark';
 import { useToast } from './Toast';
 
 function targetFor(alert) {
@@ -21,6 +22,22 @@ export default function TopBar({ menuOpen, onToggleMenu }) {
   const panelRef = useRef(null);
   const bellRef = useRef(null);
   const lastToastAt = useRef(0);
+  const [pulse, setPulse] = useState(0);
+  const [askOpen, setAskOpen] = useState(false);
+
+  useEffect(() => {
+    const onState = (event) => setAskOpen(Boolean(event.detail?.open));
+    window.addEventListener('aurus:ask-state', onState);
+    return () => window.removeEventListener('aurus:ask-state', onState);
+  }, []);
+  const lastPulseAt = useRef(0);
+
+  // The horizon sweeps once for each live event (at most one sweep a second).
+  useEffect(() => subscribe((event) => {
+    if (event.type === 'simulation' || Date.now() - lastPulseAt.current < 1000) return;
+    lastPulseAt.current = Date.now();
+    setPulse((n) => n + 1);
+  }), [subscribe]);
 
   useEffect(() => subscribe((event) => {
     if (!['critical', 'high'].includes(event.severity) || Date.now() - lastToastAt.current < 2500) return;
@@ -61,12 +78,21 @@ export default function TopBar({ menuOpen, onToggleMenu }) {
 
   return (
     <header className="workspace-bar">
+      <span key={pulse} className="horizon" data-state={connected ? 'live' : 'offline'} data-pulse={pulse ? '' : undefined} aria-hidden="true" />
+      <span className="horizon-glow" aria-hidden="true" />
       <button id="mobile-menu-button" type="button" className="icon-button lg:hidden" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="mobile-navigation" onClick={onToggleMenu}>
         {menuOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
       </button>
+      <Link to="/" className="mr-auto ml-2.5 flex items-center gap-2 text-lg font-extrabold tracking-tight lg:hidden" aria-label="Aurus home">
+        <LogoMark className="size-7" />
+        <span className="hidden xs:inline">AURUS</span>
+      </Link>
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
         <span className="hidden items-center gap-2 text-xs text-gray-400 sm:inline-flex">
-          <span className={`size-2 rounded-full ${connected ? 'bg-risk-low' : 'bg-risk-high'}`} aria-hidden="true" />
+          <span className="relative flex size-2" aria-hidden="true">
+            {connected && <span className="absolute inline-flex size-full rounded-full bg-accent opacity-60 motion-safe:animate-ping" />}
+            <span className={`relative inline-flex size-2 rounded-full ${connected ? 'bg-accent' : 'bg-risk-high'}`} />
+          </span>
           {connected ? 'Events connected' : 'Reconnecting'}
         </span>
         <button type="button" title="Generate simulated events and records in this local demo" onClick={changeSimulation} disabled={changingSimulation} className="btn-ghost control gap-1.5 whitespace-nowrap text-xs sm:text-sm">
@@ -76,9 +102,9 @@ export default function TopBar({ menuOpen, onToggleMenu }) {
         <div ref={panelRef} className="relative">
           <button ref={bellRef} type="button" className="icon-button relative" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={open} aria-controls="notification-panel" onClick={() => { setOpen(!open); if (!open) markAllRead(); }}>
             <Bell size={16} aria-hidden="true" />
-            {unread > 0 && <span className="absolute right-0 top-0 min-w-4 rounded bg-risk-critical px-0.5 text-[10px] font-bold text-canvas" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
+            {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-risk-critical px-1 text-[10px] font-bold leading-4 text-canvas" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
           </button>
-          <section id="notification-panel" aria-label="Notifications" hidden={!open} className="card absolute right-0 z-40 mt-2 w-[min(25rem,calc(100vw-2rem))] bg-surface-raised">
+          <section id="notification-panel" aria-label="Notifications" hidden={!open} className="card absolute right-0 z-40 mt-2 w-[min(25rem,calc(100vw-2rem))] overflow-hidden bg-surface-raised shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)]">
             <div className="card-heading">
               <h2>Notifications ({alerts.length})</h2>
               {alerts.length > 0 && <button type="button" className="btn-ghost control" onClick={clearAlerts}>Clear all</button>}
@@ -96,6 +122,17 @@ export default function TopBar({ menuOpen, onToggleMenu }) {
             </div>
           </section>
         </div>
+        <button
+          type="button"
+          data-ask-trigger
+          className="ask-trigger"
+          aria-expanded={askOpen}
+          aria-controls="ask-aurus-panel"
+          onClick={() => window.dispatchEvent(new CustomEvent('aurus:ask', { detail: { toggle: true } }))}
+        >
+          <LogoMark className="size-6" />
+          Ask Aurus
+        </button>
       </div>
     </header>
   );

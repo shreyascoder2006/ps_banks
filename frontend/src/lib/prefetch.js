@@ -25,6 +25,7 @@ const PAGES = {
   '/assistant': () => import('../pages/Assistant'),
   '/frontline': () => import('../pages/FrontlineAssist'),
   '/blockchain': () => import('../pages/Blockchain'),
+  '/whatsapp': () => import('../pages/WhatsAppBot'),
 };
 
 const DATA = {
