@@ -318,6 +318,41 @@ def test_whatsapp_token_is_enforced(client, monkeypatch):
     assert ok.status_code == 200
 
 
+def test_whatsapp_login_qr_and_pairing_errors(client, monkeypatch):
+    import requests
+
+    class Resp:
+        def __init__(self, body, status=200):
+            self.body, self.status_code, self.ok = body, status, status < 400
+
+        def json(self):
+            return self.body
+
+        def raise_for_status(self):
+            if not self.ok:
+                raise requests.HTTPError(str(self.status_code))
+
+    monkeypatch.setattr(whatsapp.requests, "get", lambda *a, **k: Resp({"qr": "2@x", "svg": "<svg>qr</svg>"}))
+    assert client.get("/whatsapp/qr").json() == {"svg": "<svg>qr</svg>"}
+    monkeypatch.setattr(whatsapp.requests, "get", lambda *a, **k: Resp({"qr": "2@x", "svg": "<script>"}))
+    assert client.get("/whatsapp/qr").json() == {"svg": None}
+
+    def down(*a, **k):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(whatsapp.requests, "get", down)
+    assert client.get("/whatsapp/qr").json() == {"svg": None}
+
+    assert client.post("/whatsapp/pair", json={"phone": "12345"}).status_code == 400
+    monkeypatch.setattr(whatsapp.requests, "post", down)
+    res = client.post("/whatsapp/pair", json={"phone": "9876543210"})
+    assert res.status_code == 502 and "npm start" in res.json()["detail"]
+    sent = []
+    monkeypatch.setattr(whatsapp.requests, "post", lambda url, json, **k: sent.append(json) or Resp({"code": "ABCD-1234", "phone": "+91 ••••• 3210"}))
+    assert client.post("/whatsapp/pair", json={"phone": "+91 98765 43210"}).json()["code"] == "ABCD-1234"
+    assert sent == [{"phone": "919876543210"}]
+
+
 def test_whatsapp_image_is_declined_politely(client, no_model):
     media = {"kind": "image", "mime": "image/jpeg", "data": base64.b64encode(b"\xff\xd8 not really").decode()}
     body = client.post("/whatsapp/incoming", json={"from": "919811112222", "media": media}).json()

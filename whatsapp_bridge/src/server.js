@@ -2,9 +2,11 @@
 //   GET  /health   connection state (never secrets)
 //   POST /send     { to, text }   push a deferred answer into a chat
 //   POST /pair     { phone }      get an 8-character code to link this bridge to WhatsApp
-//   GET  /qr       the current QR string (fallback for linking by scanning)
+//   GET  /qr       the current login QR as text and SVG (fallback: link by scanning)
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+
+import { normalizePhone, plausiblePhone } from './phone.js';
 
 const json = (res, status, body) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
@@ -37,15 +39,18 @@ function tokenOk(req, token) {
 
 /**
  * `bridge` provides: status() -> object, send(to, text) -> Promise, pair(phone) -> Promise<{code}>,
- * qr() -> string|null.
+ * qr() -> string|null, and optionally qrSvg() -> Promise<string|null>.
  */
-export function createServer(bridge, { token = '' } = {}) {
+export function createServer(bridge, { token = '', defaultCountryCode = '91' } = {}) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://bridge');
     try {
       if (!tokenOk(req, token)) return json(res, 401, { error: 'bad bridge token' });
       if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, bridge.status());
-      if (req.method === 'GET' && url.pathname === '/qr') return json(res, 200, { qr: bridge.qr() });
+      if (req.method === 'GET' && url.pathname === '/qr') {
+        const qr = bridge.status().registered ? null : bridge.qr();
+        return json(res, 200, { qr, svg: qr && bridge.qrSvg ? await bridge.qrSvg() : null });
+      }
       if (req.method === 'POST' && url.pathname === '/send') {
         const { to, text } = await readBody(req);
         if (!to || !text) return json(res, 400, { error: 'to and text are required' });
@@ -55,8 +60,8 @@ export function createServer(bridge, { token = '' } = {}) {
       }
       if (req.method === 'POST' && url.pathname === '/pair') {
         const { phone } = await readBody(req);
-        const digits = String(phone || '').replace(/\D/g, '');
-        if (digits.length < 10 || digits.length > 15) return json(res, 400, { error: 'phone must be 10-15 digits with country code, e.g. 919876543210' });
+        const digits = normalizePhone(phone, defaultCountryCode);
+        if (!plausiblePhone(digits)) return json(res, 400, { error: 'enter the WhatsApp number with its country code, e.g. 919876543210' });
         if (bridge.status().registered) return json(res, 409, { error: 'already linked', linked: true });
         const result = await bridge.pair(digits);
         return json(res, 200, result);

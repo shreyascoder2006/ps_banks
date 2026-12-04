@@ -196,6 +196,17 @@ def request_pairing_code(phone: str) -> dict:
     return resp.json()
 
 
+def login_qr() -> dict:
+    """The bridge's current login QR as SVG, for linking by scanning: {"svg": str|None}."""
+    try:
+        resp = requests.get(f"{WHATSAPP_BRIDGE_URL}/qr", headers=_bridge_headers(), timeout=5)
+        resp.raise_for_status()
+        svg = resp.json().get("svg")
+    except (requests.RequestException, ValueError):
+        return {"svg": None}
+    return {"svg": svg if isinstance(svg, str) and svg.lstrip().startswith("<svg") else None}
+
+
 # --- the one entry point -----------------------------------------------------------------
 
 

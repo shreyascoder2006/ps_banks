@@ -48,9 +48,24 @@ test('pairing validates the number and refuses when already linked', async () =>
     assert.equal((await post(`${base}/pair`, { phone: '12345' })).status, 400);
     const res = await post(`${base}/pair`, { phone: '+91 98765 43210' });
     assert.deepEqual(await res.json(), { code: 'ABCD-EFGH', phone: '919876543210' });
+    const local = await post(`${base}/pair`, { phone: '98765 43210' }); // no country code typed
+    assert.equal((await local.json()).phone, '919876543210');
+  });
+  await withServer(fakeBridge({ registered: false }), { defaultCountryCode: '' }, async (base) => {
+    assert.equal((await (await post(`${base}/pair`, { phone: '9876543210' })).json()).phone, '9876543210');
   });
   await withServer(fakeBridge(), {}, async (base) => {
     assert.equal((await post(`${base}/pair`, { phone: '919876543210' })).status, 409);
+  });
+});
+
+test('the login QR is served as SVG only while unlinked', async () => {
+  const bridge = { ...fakeBridge({ registered: false }), qrSvg: async () => '<svg>qr</svg>' };
+  await withServer(bridge, {}, async (base) => {
+    assert.deepEqual(await (await fetch(`${base}/qr`)).json(), { qr: 'qr-data', svg: '<svg>qr</svg>' });
+  });
+  await withServer({ ...fakeBridge(), qrSvg: async () => '<svg>qr</svg>' }, {}, async (base) => {
+    assert.deepEqual(await (await fetch(`${base}/qr`)).json(), { qr: null, svg: null });
   });
 });
 

@@ -1,17 +1,17 @@
-import { CheckCheck, Link2, Mic, Phone, RefreshCw, RotateCcw, SendHorizontal, Smartphone, Terminal } from 'lucide-react';
+import { CheckCheck, Link2, Mic, Phone, QrCode, RefreshCw, RotateCcw, SendHorizontal, Smartphone, Terminal } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { client } from '../api/client';
 import Card from '../components/Card';
 import LogoMark from '../components/LogoMark';
 import PageHeader from '../components/PageHeader';
-import { useInterval } from '../lib/hooks';
+import { useInterval, useNow } from '../lib/hooks';
 import { useRealtime } from '../lib/realtime';
 
 /*
  * WhatsApp Bot: the same Ask Aurus pipeline on WhatsApp.
  *   - Phone preview: type as a customer or staff member and see exactly what WhatsApp would show
  *     (POST /whatsapp/simulate, no phone or bridge needed).
- *   - Connection: is the bridge running, is a number linked, and a pairing-code login.
+ *   - Connection: is the bridge running, is a number linked, and linking by pairing code or QR.
  *   - Live log: real and preview messages, numbers masked.
  */
 
@@ -131,11 +131,51 @@ function PhonePreview({ live = false }) {
   );
 }
 
+const left = (ms) => {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+};
+
+/** The bridge's login QR, refreshed while it is on screen (WhatsApp rotates it every minute). */
+function LoginQr() {
+  const [svg, setSvg] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const res = await client.get('/whatsapp/qr', { cache: false });
+      setSvg(res.data.svg || null);
+    } catch {
+      setSvg(null);
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useInterval(load, 5000);
+
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+      <div className="grid size-52 place-items-center rounded-2xl bg-white p-2.5">
+        {svg
+          ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt="QR code to link WhatsApp to Aurus" className="size-full" />
+          : <span className="px-4 text-center text-sm text-gray-600">{loaded ? 'Waiting for WhatsApp to offer a login…' : 'Loading…'}</span>}
+      </div>
+      <ol className="list-decimal space-y-1 pl-4 text-sm text-gray-300">
+        <li>On the phone: WhatsApp &gt; Settings &gt; <strong>Linked devices</strong></li>
+        <li><strong>Link a device</strong>, then point the camera at this code</li>
+        <li>It refreshes by itself every minute</li>
+      </ol>
+    </div>
+  );
+}
+
 function Connection({ status, onRefresh, refreshing }) {
   const [phone, setPhone] = useState('');
-  const [pairing, setPairing] = useState(null);
+  const [requested, setRequested] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState('code');
+  const now = useNow(1000);
   const bridge = status?.bridge;
   const state = !status ? 'loading' : !bridge?.reachable ? 'down' : bridge.connected ? 'live' : bridge.registered ? 'reconnecting' : 'unlinked';
   const LABEL = {
@@ -146,15 +186,23 @@ function Connection({ status, onRefresh, refreshing }) {
     live: `Live on ${bridge?.me || 'WhatsApp'}`,
   };
 
+  // The bridge is the truth: a code it no longer lists was not entered in time and is dead.
+  const expiredAt = bridge?.pairingExpiredAt ? Date.parse(bridge.pairingExpiredAt) : 0;
+  const candidate = bridge?.pairing || (requested && requested.at > expiredAt ? requested : null);
+  const msLeft = candidate ? Date.parse(candidate.expiresAt) - now : 0;
+  const code = state === 'unlinked' && candidate && msLeft > 0 ? candidate : null;
+  const expired = state === 'unlinked' && !code && (now - expiredAt < 15 * 60000 || Boolean(requested));
+  const digits = phone.replace(/\D/g, '');
+
   const pair = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError('');
-    setPairing(null);
+    setRequested(null);
     try {
-      const res = await client.post('/whatsapp/pair', { phone });
+      const res = await client.post('/whatsapp/pair', { phone }, { timeout: 60000 });
       if (res.data.linked) setError('This bridge is already linked to a number.');
-      else setPairing(res.data);
+      else setRequested({ ...res.data, at: Date.now() });
       onRefresh();
     } catch (err) {
       setError(err.response?.data?.detail || "Can't reach the Aurus server.");
@@ -188,27 +236,44 @@ function Connection({ status, onRefresh, refreshing }) {
       )}
 
       {state === 'unlinked' && (
-        <form onSubmit={pair} className="mt-4 grid gap-2.5">
-          <label htmlFor="pair-phone" className="text-sm font-semibold">Link a WhatsApp number with a code</label>
-          <div className="flex gap-2">
-            <input id="pair-phone" className="input-field" inputMode="tel" placeholder="919876543210" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby="pair-help" />
-            <button type="submit" className="btn-primary control shrink-0" disabled={busy || phone.replace(/\D/g, '').length < 10}>
-              <Link2 size={15} aria-hidden="true" /> {busy ? 'Asking…' : 'Get code'}
-            </button>
+        <div className="mt-4">
+          <div className="seg" role="group" aria-label="How to link">
+            <button type="button" aria-pressed={method === 'code'} onClick={() => setMethod('code')}><Link2 size={14} aria-hidden="true" /> With a code</button>
+            <button type="button" aria-pressed={method === 'qr'} onClick={() => setMethod('qr')}><QrCode size={14} aria-hidden="true" /> Scan a QR</button>
           </div>
-          <p id="pair-help" className="text-xs text-gray-500">Country code first, digits only. Use a spare number: the bridge is an unofficial WhatsApp client.</p>
-        </form>
-      )}
 
-      {pairing?.code && (
-        <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4">
-          <p className="text-sm text-gray-300">Pairing code</p>
-          <p className="mt-1 font-mono text-[2rem] font-bold tracking-[0.18em] text-accent">{pairing.code}</p>
-          <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-sm text-gray-300">
-            <li>On the phone: WhatsApp &gt; Settings &gt; Linked devices</li>
-            <li>Link a device &gt; <strong>Link with phone number instead</strong></li>
-            <li>Type the code within about 5 minutes</li>
-          </ol>
+          {method === 'qr' ? <LoginQr /> : (
+            <>
+              <form onSubmit={pair} className="mt-4 grid gap-2.5">
+                <label htmlFor="pair-phone" className="text-sm font-semibold">WhatsApp number to link</label>
+                <div className="flex gap-2">
+                  <input id="pair-phone" className="input-field" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby="pair-help" />
+                  <button type="submit" className="btn-primary control shrink-0" disabled={busy || digits.length < 10}>
+                    <Link2 size={15} aria-hidden="true" /> {busy ? 'Asking…' : code ? 'New code' : 'Get code'}
+                  </button>
+                </div>
+                <p id="pair-help" className="text-xs text-gray-500">The number of the phone you will type the code on. A 10-digit number gets +91. Use a spare number: the bridge is an unofficial WhatsApp client.</p>
+              </form>
+
+              {code && (
+                <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4" aria-live="polite">
+                  <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-gray-300">
+                    <span>Code for {code.phone}</span>
+                    <span className="tabular text-xs text-gray-400">{left(msLeft)} left</span>
+                  </p>
+                  <p className="mt-1 select-all font-mono text-[2rem] font-bold tracking-[0.18em] text-accent">{code.code}</p>
+                  <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-sm text-gray-300">
+                    <li>On that phone, tap the WhatsApp notification <strong>“Enter code to link new device”</strong>, or open Settings &gt; Linked devices &gt; Link a device &gt; <strong>Link with phone number instead</strong></li>
+                    <li>Type the code exactly as shown</li>
+                  </ol>
+                  <p className="mt-2 text-xs text-gray-500">Phone says “Couldn’t link device”? WhatsApp limits attempts: wait a few minutes, or switch to <strong>Scan a QR</strong>.</p>
+                </div>
+              )}
+              {!code && expired && !busy && (
+                <p className="mt-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-sm text-gray-300" role="status">The last code was not entered in time and no longer works. Get a new one and type it within five minutes, or scan a QR instead.</p>
+              )}
+            </>
+          )}
         </div>
       )}
       {error && <p className="mt-3 rounded-xl border border-risk-high/30 bg-risk-high/10 px-3 py-2 text-sm text-risk-high" role="alert">{error}</p>}

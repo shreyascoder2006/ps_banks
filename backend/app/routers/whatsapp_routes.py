@@ -100,6 +100,12 @@ def messages(limit: int = 60) -> dict:
     return {"messages": whatsapp.recent(min(max(limit, 1), 200))}
 
 
+@router.get("/qr")
+def login_qr() -> dict:
+    """The login QR (SVG) while no number is linked: the fallback when a pairing code is refused."""
+    return whatsapp.login_qr()
+
+
 @router.post("/pair")
 def pair(body: PairRequest) -> dict:
     """Ask the bridge for an 8-character pairing code (WhatsApp > Linked devices > Link with phone number)."""
