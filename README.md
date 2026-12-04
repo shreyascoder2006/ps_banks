@@ -44,6 +44,9 @@ ps_banks/
   email_seq/  Email Sequencing module (Express + MongoDB + Redis/BullMQ backend,
               React frontend) - vendored from shreyascoder2006/Email_Seq; the
               console's "Run campaign" buttons hand customer groups to it
+  ollama/     Modelfile + setup scripts for the local "aurus" chat model
+  whatsapp_bridge/  Node bridge that puts Ask Aurus on WhatsApp (pairing-code login)
+  ecosystem.config.cjs  pm2 config that keeps the API and the bridge running
 ```
 
 ## Running locally
@@ -93,6 +96,41 @@ python blockchain/deploy.py
 
 Without Ganache configured, the audit-trail endpoints respond with
 `status: "not_configured"` rather than pretending to write to chain.
+
+## Ask Aurus chatbot (console + WhatsApp)
+
+One pipeline answers customers and branch staff, in the console's chat and on WhatsApp
+(`backend/app/services/chatbot.py`, `POST /chat`):
+
+1. **Rules** - greetings, help, cancel, and a privacy guard (customers never get account data).
+2. **Calculators** - EMI, FD and RD maturity are computed, never generated; missing numbers are
+   asked for one at a time ("EMI for 20 lakh" -> rate? -> tenure?). English, Hindi, Marathi.
+3. **Staff data** - "who should I call first", branch summaries, a customer by ID, open
+   complaints, model accuracy: read live from the same data as the console.
+4. **Knowledge base** - 48 written answers (`backend/data/knowledge/bank_faq.json`: KYC, cards,
+   UPI, loans, deposits, DICGC, fraud, complaints, RBI ombudsman, Aurus itself), returned word for
+   word with their source. Add an entry there to teach the bot a new answer; no rebuild needed.
+5. **The local model** (Ollama) - only picks which written answer fits a paraphrase, from a
+   closed list, or writes a clearly labelled general answer for anything else ("everything under
+   the sun"). Its numbers are never trusted: translations that change a number are rejected.
+
+Set up the model once (about 2 GB download):
+
+```bash
+# Windows (PowerShell), from the repo root - install Ollama first: https://ollama.com/download
+powershell -ExecutionPolicy Bypass -File ollama\setup.ps1
+# macOS / Linux
+bash ollama/setup.sh
+```
+
+This builds the `aurus` model from `ollama/Modelfile` (Qwen 2.5 3B with Aurus's rules; use
+`-Base qwen2.5:1.5b` on machines with less than 8 GB RAM). The backend finds it automatically.
+Without Ollama the bot still answers everything in steps 1-4 and says plainly that the model is
+off. Groq / Gemini keys, if set, are used as a fallback (`CHATBOT_LLM_ORDER`).
+
+**WhatsApp**: see [`whatsapp_bridge/README.md`](whatsapp_bridge/README.md) - `npm install`,
+`npm start`, then link your number with an 8-character pairing code from the console's
+**WhatsApp Bot** page. Use a spare number: the bridge is an unofficial WhatsApp client.
 
 ## Email Sequencing module ("Run campaign")
 
@@ -180,6 +218,10 @@ was changed in the vendored module.
   localhost-only until real authentication is added to them.
 - `GROQ_API_KEY` / `GEMINI_API_KEY` are read only by the backend process;
   the frontend never sees them.
+- The WhatsApp bridge and `/whatsapp/incoming` share `WHATSAPP_BRIDGE_TOKEN`; without it,
+  `/whatsapp/incoming` accepts only requests from this machine. `whatsapp_bridge/auth_session/`
+  holds the linked WhatsApp session - anyone with those files can read and send as that number.
+  It is git-ignored; never commit or share it.
 - CORS is restricted to `CORS_ORIGINS` in `backend/.env` (defaults to the
   local dev frontend only).
 - Blockchain RPC URL / private key / contract address are backend

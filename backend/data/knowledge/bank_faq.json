@@ -1,0 +1,1057 @@
+{
+  "about": "Aurus knowledge base. The chatbot answers these questions word for word when it recognises them, and gives the closest ones to the local model as context for everything else. Add an entry to teach it something new: an id, a few ways people ask (any language), and the answer. Restart the backend afterwards.",
+  "entries": [
+    {
+      "id": "savings_account_open",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "How do I open a savings account?",
+        "documents needed to open a bank account",
+        "new account kholna hai",
+        "मुझे बचत खाता खोलना है",
+        "मला बचत खाते उघडायचे आहे",
+        "how to open a bank account",
+        "बैंक खाता कैसे खोलें",
+        "माझे खाते कसे उघडायचे",
+        "बँक खाते कसे उघडायचे"
+      ],
+      "keywords": [
+        "open account",
+        "savings account",
+        "new account",
+        "account opening",
+        "open a bank account",
+        "खाता खोल",
+        "खाते उघड"
+      ],
+      "answer": "To open a savings account you need: one officially valid document (OVD) for identity and address (Aadhaar, passport, driving licence, voter ID, NREGA job card or NPR letter), your PAN card (or Form 60 if you have no PAN) and a recent photograph. You can open it at any branch, or online through Video KYC where the bank offers it. Ask for a Basic Savings Bank Deposit Account (BSBDA) if you want no minimum balance.",
+      "source": "RBI Master Direction on KYC, 2016 (as amended)"
+    },
+    {
+      "id": "zero_balance_account",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "zero balance account",
+        "what is BSBDA",
+        "Jan Dhan account benefits",
+        "PMJDY account",
+        "जीरो बैलेंस खाता"
+      ],
+      "keywords": [
+        "zero balance",
+        "bsbda",
+        "jan dhan",
+        "pmjdy",
+        "basic savings"
+      ],
+      "answer": "A Basic Savings Bank Deposit Account (BSBDA) needs no minimum balance and gives free basic services: deposits, at least four withdrawals a month including ATM withdrawals, and an ATM/debit card. A Pradhan Mantri Jan Dhan Yojana (PMJDY) account is a BSBDA that also comes with a RuPay card with accident insurance cover of up to Rs 2 lakh and an overdraft facility of up to Rs 10,000 for eligible account holders.",
+      "source": "RBI circular on BSBDA; PMJDY scheme guidelines"
+    },
+    {
+      "id": "minimum_balance",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "minimum balance charges",
+        "why was I charged for low balance",
+        "minimum balance penalty",
+        "मिनिमम बैलेंस चार्ज"
+      ],
+      "keywords": [
+        "minimum balance",
+        "average balance",
+        "non maintenance",
+        "low balance charge"
+      ],
+      "answer": "Minimum balance rules and charges are set by each bank and must be told to you when you open the account and before any change. RBI rules say the charge must be proportional to the shortfall, and it must never make your balance negative. If you can't keep a minimum balance, you can convert to a zero-balance Basic Savings Bank Deposit Account.",
+      "source": "RBI circular on penal charges for non-maintenance of minimum balance (2014)"
+    },
+    {
+      "id": "kyc_documents",
+      "topic": "KYC",
+      "audience": "both",
+      "questions": [
+        "what documents do I need for KYC",
+        "documents required for KYC",
+        "which ID proof is accepted",
+        "which documents are valid for KYC",
+        "KYC documents list",
+        "OVD list",
+        "what is KYC",
+        "केवाईसी के लिए कौन से दस्तावेज",
+        "केवायसीसाठी कोणती कागदपत्रे"
+      ],
+      "keywords": [
+        "kyc documents",
+        "ovd",
+        "officially valid document",
+        "proof of address",
+        "proof of identity",
+        "what is kyc",
+        "documents for kyc",
+        "documents required",
+        "documents needed",
+        "id proof",
+        "address proof"
+      ],
+      "answer": "KYC (Know Your Customer) is how a bank confirms who you are. The officially valid documents (OVDs) are: passport, driving licence, proof of possession of Aadhaar, voter ID card, NREGA job card signed by a state officer, and a letter from the National Population Register. You also give your PAN (or Form 60) and a photograph. If your current address differs from the one on the OVD, you can give a self-declaration of the current address.",
+      "source": "RBI Master Direction on KYC, 2016 (as amended)"
+    },
+    {
+      "id": "rekyc",
+      "topic": "KYC",
+      "audience": "both",
+      "questions": [
+        "how often do I need to do re-KYC",
+        "my account is blocked for KYC",
+        "periodic KYC update",
+        "re kyc kaise kare",
+        "री-केवाईसी",
+        "पुन्हा केवायसी"
+      ],
+      "keywords": [
+        "re-kyc",
+        "rekyc",
+        "re kyc",
+        "periodic update",
+        "kyc update",
+        "kyc pending"
+      ],
+      "answer": "Banks update KYC at least once every 2 years for high-risk customers, every 8 years for medium-risk and every 10 years for low-risk customers. If nothing has changed, a self-declaration through your registered email, mobile, ATM, net banking or a letter is enough; you don't have to visit the branch. If your address changed, submit an OVD with the new address. Banks must send you advance notice before restricting the account.",
+      "source": "RBI Master Direction on KYC, 2016 (as amended)"
+    },
+    {
+      "id": "video_kyc",
+      "topic": "KYC",
+      "audience": "both",
+      "questions": [
+        "can I do KYC online",
+        "what is video KYC",
+        "V-CIP",
+        "KYC without visiting branch"
+      ],
+      "keywords": [
+        "video kyc",
+        "v-cip",
+        "online kyc",
+        "kyc online"
+      ],
+      "answer": "Yes. RBI allows Video based Customer Identification Process (V-CIP): you join a live video call with a bank official, show your original PAN, and your Aadhaar is verified with OTP. It counts as full KYC. Use the bank's official app or website only; the bank will never ask you to install a screen-sharing app.",
+      "source": "RBI Master Direction on KYC, 2016 (V-CIP provisions)"
+    },
+    {
+      "id": "fixed_deposit",
+      "topic": "Deposits",
+      "audience": "both",
+      "questions": [
+        "what is a fixed deposit",
+        "FD kaise kholein",
+        "premature withdrawal of FD",
+        "break my FD early",
+        "एफडी तोड़ना है",
+        "मुदत ठेव"
+      ],
+      "keywords": [
+        "fixed deposit",
+        "fd",
+        "term deposit",
+        "premature withdrawal",
+        "break fd"
+      ],
+      "answer": "A fixed deposit (FD) locks an amount for a fixed period, usually from 7 days to 10 years, at an interest rate fixed on the day you open it. Senior citizens usually get a little extra interest. You can usually close an FD early (premature withdrawal) with a small penalty on the interest rate, set by the bank, and you can take a loan against the FD instead of breaking it. Tell me the amount, rate and period and I can work out the maturity value.",
+      "source": "General banking practice; bank's own FD terms"
+    },
+    {
+      "id": "fd_tds",
+      "topic": "Deposits",
+      "audience": "both",
+      "questions": [
+        "TDS on FD interest",
+        "Form 15G 15H",
+        "why was tax cut from my FD",
+        "how to avoid TDS on fixed deposit"
+      ],
+      "keywords": [
+        "tds",
+        "15g",
+        "15h",
+        "tax on fd",
+        "tax deducted"
+      ],
+      "answer": "Banks deduct TDS on deposit interest when your interest in the year crosses the threshold in the Income Tax Act. If your total income is below the taxable limit, submit Form 15G (below 60 years) or Form 15H (60 or older) at the start of the financial year so TDS isn't deducted. Without a PAN on record, TDS is deducted at a higher rate. TDS deducted shows in your Form 26AS and can be claimed back in your tax return.",
+      "source": "Income Tax Act, 1961 (Sections 194A, 197A, 206AA)"
+    },
+    {
+      "id": "recurring_deposit",
+      "topic": "Deposits",
+      "audience": "both",
+      "questions": [
+        "what is a recurring deposit",
+        "RD account",
+        "monthly saving scheme",
+        "आरडी खाता"
+      ],
+      "keywords": [
+        "recurring deposit",
+        "rd",
+        "monthly deposit"
+      ],
+      "answer": "A recurring deposit (RD) lets you save a fixed amount every month, usually for 6 months to 10 years, and earn FD-like interest. Missing an instalment can attract a small penalty, set by the bank. Tell me the monthly amount, rate and period and I can work out what you'll get at maturity.",
+      "source": "General banking practice; bank's own RD terms"
+    },
+    {
+      "id": "dicgc",
+      "topic": "Deposits",
+      "audience": "both",
+      "questions": [
+        "is my money safe in the bank",
+        "deposit insurance",
+        "DICGC cover",
+        "what if the bank fails",
+        "बैंक डूब गया तो पैसा"
+      ],
+      "keywords": [
+        "dicgc",
+        "deposit insurance",
+        "bank fails",
+        "money safe",
+        "insured"
+      ],
+      "answer": "Deposits in every commercial bank and co-operative bank in India are insured by DICGC (a subsidiary of RBI) up to Rs 5 lakh per depositor per bank, covering principal and interest together across savings, current, FD and RD accounts held in the same right and capacity. If a bank is put under restrictions, eligible depositors get their insured amount within 90 days.",
+      "source": "DICGC Act, 1961 (as amended in 2021)"
+    },
+    {
+      "id": "nomination",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "how to add a nominee",
+        "change nominee",
+        "nomination for my account",
+        "नॉमिनी कैसे जोड़ें",
+        "वारस नोंदणी"
+      ],
+      "keywords": [
+        "nominee",
+        "nomination",
+        "add nominee",
+        "change nominee"
+      ],
+      "answer": "You can register, change or cancel a nominee for your deposit accounts and locker at the branch (forms DA1 to add, DA2 to cancel, DA3 to change) or through net banking. A nominee makes claim settlement quick: the bank pays the nominee without a succession certificate. Keep the nomination updated after life events like marriage.",
+      "source": "Banking Regulation Act, 1949 (Section 45ZA) and Banking Companies (Nomination) Rules, 1985"
+    },
+    {
+      "id": "deceased_claim",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "account holder died what to do",
+        "deceased claim settlement",
+        "how to claim money of a dead family member",
+        "मृत व्यक्ति के खाते का पैसा"
+      ],
+      "keywords": [
+        "deceased",
+        "death claim",
+        "died",
+        "legal heir",
+        "succession"
+      ],
+      "answer": "The nominee or legal heirs submit a claim form, the death certificate and their own KYC at the branch. Where a nominee is registered, the bank settles to the nominee without a succession certificate. RBI expects banks to settle such claims within 15 days of receiving the complete claim. Without a nominee, the bank may ask for a legal heir certificate, an indemnity or a succession certificate depending on the amount.",
+      "source": "RBI circulars on settlement of claims of deceased depositors"
+    },
+    {
+      "id": "home_loan",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "how to get a home loan",
+        "documents for home loan",
+        "home loan eligibility",
+        "गृह ऋण के लिए दस्तावेज",
+        "गृहकर्जासाठी काय कागदपत्रे लागतात"
+      ],
+      "keywords": [
+        "home loan",
+        "housing loan",
+        "house loan",
+        "property loan"
+      ],
+      "answer": "For a home loan you need KYC, income proof (salary slips and Form 16, or ITRs for the self-employed), 6 months of bank statements and the property documents. Banks lend up to 90% of the property value for loans up to Rs 30 lakh, 80% for Rs 30 to 75 lakh and 75% above that; you pay the rest as a down payment. Eligibility depends on income, age, existing EMIs and credit score. On floating-rate home loans for individuals, banks can't charge a prepayment penalty.",
+      "source": "RBI loan-to-value norms for housing loans; RBI circular on foreclosure charges"
+    },
+    {
+      "id": "personal_loan",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "personal loan kaise milega",
+        "documents for personal loan",
+        "instant loan",
+        "पर्सनल लोन"
+      ],
+      "keywords": [
+        "personal loan",
+        "instant loan",
+        "unsecured loan"
+      ],
+      "answer": "A personal loan needs no collateral. You typically need KYC, income proof (salary slips or ITRs) and bank statements, and the bank checks your credit score and existing EMIs. Tenures usually run 1 to 5 years and rates are higher than secured loans. Borrow only from banks and RBI-registered lenders; check the lender on the RBI website before sharing documents with any loan app.",
+      "source": "General banking practice; RBI Digital Lending Directions, 2025"
+    },
+    {
+      "id": "education_loan",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "education loan for abroad",
+        "student loan",
+        "loan for college fees",
+        "शिक्षा ऋण"
+      ],
+      "keywords": [
+        "education loan",
+        "student loan",
+        "study loan",
+        "college fees"
+      ],
+      "answer": "An education loan covers tuition, hostel, books and travel for studies in India or abroad. You need the admission letter, fee structure, KYC of the student and co-borrower (usually a parent) and the co-borrower's income proof. Repayment usually starts after a moratorium of the course period plus a few months. You can apply to several banks at once through the government's Vidya Lakshmi portal.",
+      "source": "Indian Banks' Association model education loan scheme; Vidya Lakshmi portal"
+    },
+    {
+      "id": "gold_loan",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "gold loan",
+        "loan against gold jewellery",
+        "सोने पर लोन",
+        "सोनेतारण कर्ज"
+      ],
+      "keywords": [
+        "gold loan",
+        "loan against gold",
+        "gold jewellery"
+      ],
+      "answer": "A gold loan is secured by your gold jewellery or coins, so it is quick and needs little paperwork: KYC and the gold itself. The bank values the gold and lends a share of that value, capped by RBI's loan-to-value limit. Repayment can be monthly EMIs or interest monthly with the principal at the end. If you don't repay, the bank can auction the gold after giving notice.",
+      "source": "RBI directions on lending against gold collateral"
+    },
+    {
+      "id": "loan_prepayment",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "can I close my loan early",
+        "prepayment charges",
+        "foreclosure penalty",
+        "loan jaldi chukana hai"
+      ],
+      "keywords": [
+        "prepayment",
+        "foreclosure",
+        "close loan early",
+        "part payment",
+        "preclosure"
+      ],
+      "answer": "Yes. On floating-rate loans taken by individuals for non-business purposes, banks can't charge any foreclosure or prepayment penalty. On fixed-rate loans the charge is whatever your loan agreement says. A part-prepayment lowers either your EMI or your remaining tenure; lowering the tenure usually saves more interest.",
+      "source": "RBI circulars on foreclosure charges / prepayment penalties on floating rate loans"
+    },
+    {
+      "id": "cibil_score",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "what is a CIBIL score",
+        "how to improve credit score",
+        "free credit report",
+        "सिबिल स्कोर"
+      ],
+      "keywords": [
+        "cibil",
+        "credit score",
+        "credit report",
+        "credit history"
+      ],
+      "answer": "A credit score (such as CIBIL) runs from 300 to 900; around 750 or more is usually seen as good. Pay EMIs and card bills on time, keep card usage well below your limit, and don't apply for many loans at once. You're entitled to one free full credit report a year from each credit bureau, and RBI requires bureaus to fix a reported error within 30 days.",
+      "source": "RBI directions on credit information companies"
+    },
+    {
+      "id": "emi_info",
+      "topic": "Loans",
+      "audience": "both",
+      "questions": [
+        "how is EMI calculated",
+        "what is EMI",
+        "EMI formula",
+        "ईएमआई क्या है"
+      ],
+      "keywords": [
+        "emi formula",
+        "how is emi",
+        "what is emi"
+      ],
+      "answer": "EMI (equated monthly instalment) is a fixed monthly payment that covers interest plus part of the principal. EMI = P x r x (1+r)^n / ((1+r)^n - 1), where P is the loan amount, r the monthly interest rate (annual rate / 12 / 100) and n the number of months. Early EMIs are mostly interest. Tell me the amount, rate and tenure and I'll calculate it.",
+      "source": "Standard reducing-balance EMI formula"
+    },
+    {
+      "id": "card_block",
+      "topic": "Cards",
+      "audience": "both",
+      "questions": [
+        "my card is lost",
+        "block my debit card",
+        "card stolen what to do",
+        "मेरा कार्ड खो गया",
+        "माझे कार्ड हरवले आहे"
+      ],
+      "keywords": [
+        "lost card",
+        "block card",
+        "card stolen",
+        "hotlist",
+        "stolen card"
+      ],
+      "answer": "Block the card right away: use your bank's mobile app or net banking, call the bank's 24x7 helpline, or send the block SMS from your registered mobile. Banks must give you a 24x7 way to report a lost card. Note the complaint/reference number, then check your recent transactions and report any you didn't make. Ask the branch or app for a replacement card.",
+      "source": "RBI directions on card issuance and conduct; RBI circular on customer protection (2017)"
+    },
+    {
+      "id": "card_pin",
+      "topic": "Cards",
+      "audience": "both",
+      "questions": [
+        "forgot ATM PIN",
+        "reset debit card PIN",
+        "generate green PIN",
+        "एटीएम पिन भूल गया"
+      ],
+      "keywords": [
+        "pin",
+        "atm pin",
+        "green pin",
+        "reset pin",
+        "forgot pin"
+      ],
+      "answer": "You can set a new ATM PIN at your bank's ATM (Green PIN, using an OTP sent to your registered mobile), in the mobile app or in net banking. Never write the PIN on the card and never share it, not even with bank staff.",
+      "source": "General banking practice"
+    },
+    {
+      "id": "card_controls",
+      "topic": "Cards",
+      "audience": "both",
+      "questions": [
+        "enable international transactions on card",
+        "turn off online payments on card",
+        "card limits",
+        "contactless limit"
+      ],
+      "keywords": [
+        "international",
+        "card controls",
+        "online transactions",
+        "contactless",
+        "tap to pay",
+        "card limit"
+      ],
+      "answer": "RBI requires banks to let you switch online, international and contactless use on or off and set your own limits, through the app, net banking, IVR or the branch. New cards work only for domestic ATM and shop payments until you enable more. Contactless (tap) payments work without a PIN up to Rs 5,000; above that the PIN is needed.",
+      "source": "RBI circular on enhancing security of card transactions (2020); contactless limit raised to Rs 5,000 (2021)"
+    },
+    {
+      "id": "credit_card_basics",
+      "topic": "Cards",
+      "audience": "both",
+      "questions": [
+        "how does a credit card work",
+        "minimum amount due",
+        "credit card interest",
+        "close my credit card"
+      ],
+      "keywords": [
+        "credit card",
+        "minimum due",
+        "billing cycle",
+        "card statement",
+        "close credit card"
+      ],
+      "answer": "Each month the card statement shows the total due and a minimum amount due. Pay the total by the due date and you pay no interest; pay only the minimum and interest is charged on the rest, usually at a high rate. To close a card, ask through any channel; RBI requires the issuer to close it within 7 working days once dues are cleared.",
+      "source": "RBI Master Direction on credit and debit cards, 2022"
+    },
+    {
+      "id": "debit_vs_credit",
+      "topic": "Cards",
+      "audience": "both",
+      "questions": [
+        "difference between debit card and credit card",
+        "debit card vs credit card",
+        "should I use a debit or credit card",
+        "डेबिट और क्रेडिट कार्ड में क्या अंतर है",
+        "डेबिट आणि क्रेडिट कार्डमध्ये फरक काय"
+      ],
+      "keywords": [
+        "debit vs credit",
+        "debit card vs credit card",
+        "difference between debit and credit",
+        "debit or credit card",
+        "debit card and a credit card",
+        "debit and credit card",
+        "credit card and debit card",
+        "credit and debit card",
+        "debit card and credit card"
+      ],
+      "answer": "A debit card spends your own money: each payment comes straight out of your bank account, so you can't spend more than you have and there is no bill. A credit card spends the bank's money up to a limit: you get a monthly bill, pay no interest if you clear the full amount by the due date, and pay high interest on anything left over. Used well, a credit card builds your CIBIL score; missed payments hurt it. Both are protected by RBI's limited-liability rules if you report misuse quickly.",
+      "source": "RBI Master Direction on credit and debit cards, 2022"
+    },
+    {
+      "id": "upi",
+      "topic": "Digital payments",
+      "audience": "both",
+      "questions": [
+        "how does UPI work",
+        "UPI limit per day",
+        "set UPI PIN",
+        "UPI se paise bhejne ki limit"
+      ],
+      "keywords": [
+        "upi",
+        "upi pin",
+        "upi limit",
+        "bhim",
+        "gpay",
+        "phonepe",
+        "paytm"
+      ],
+      "answer": "UPI sends money instantly from your bank account using a UPI ID, phone number or QR code. You set your UPI PIN in the app using your debit card details and an OTP. The limit is generally Rs 1 lakh per transaction (higher for some payments such as taxes, hospitals and education), and your bank may set a lower daily limit. You never need to enter your PIN to receive money; a request asking for your PIN to 'receive' is a scam.",
+      "source": "NPCI UPI guidelines"
+    },
+    {
+      "id": "failed_transaction",
+      "topic": "Digital payments",
+      "audience": "both",
+      "questions": [
+        "money debited but transaction failed",
+        "UPI payment failed but amount deducted",
+        "ATM did not give cash but debited",
+        "paise kat gaye par transaction fail"
+      ],
+      "keywords": [
+        "failed transaction",
+        "debited but",
+        "money deducted",
+        "cash not dispensed",
+        "transaction failed",
+        "atm did not"
+      ],
+      "answer": "Failed transactions are reversed automatically within RBI's time limits: UPI and IMPS by the next working day (T+1), and ATM cash not dispensed within 5 days (T+5). If the bank misses the deadline, it must pay you Rs 100 for every day of delay without you asking. Raise a complaint in the app or at the branch with the transaction reference if it hasn't come back.",
+      "source": "RBI circular on harmonisation of turnaround time for failed transactions (2019)"
+    },
+    {
+      "id": "wrong_upi_transfer",
+      "topic": "Digital payments",
+      "audience": "both",
+      "questions": [
+        "sent money to wrong UPI ID",
+        "wrong account transfer",
+        "galat account me paise chale gaye"
+      ],
+      "keywords": [
+        "wrong upi",
+        "wrong account",
+        "sent by mistake",
+        "wrong person"
+      ],
+      "answer": "Raise a dispute straight away in your UPI app (transaction history, raise complaint) and inform your bank with the transaction reference. The bank contacts the receiver's bank, but a completed transfer can only be returned with the receiver's consent. If your bank doesn't resolve the complaint within 30 days, you can escalate it to the RBI Ombudsman at cms.rbi.org.in.",
+      "source": "NPCI UPI dispute redressal; RBI Integrated Ombudsman Scheme, 2021"
+    },
+    {
+      "id": "neft_rtgs_imps",
+      "topic": "Digital payments",
+      "audience": "both",
+      "questions": [
+        "difference between NEFT RTGS IMPS",
+        "RTGS minimum amount",
+        "NEFT timings",
+        "how to transfer large amount"
+      ],
+      "keywords": [
+        "neft",
+        "rtgs",
+        "imps",
+        "fund transfer",
+        "bank transfer"
+      ],
+      "answer": "All three work 24x7, every day. NEFT moves money in half-hourly batches with no minimum amount. RTGS is for Rs 2 lakh and above and settles each payment immediately. IMPS is instant and is used for amounts up to Rs 5 lakh. Banks don't charge for NEFT and RTGS done online from savings accounts.",
+      "source": "RBI payment systems circulars (NEFT 24x7 from Dec 2019, RTGS 24x7 from Dec 2020)"
+    },
+    {
+      "id": "cheque_rules",
+      "topic": "Cheques",
+      "audience": "both",
+      "questions": [
+        "how long is a cheque valid",
+        "cheque bounce",
+        "positive pay system",
+        "cheque clearing time",
+        "चेक कितने दिन वैध"
+      ],
+      "keywords": [
+        "cheque",
+        "check",
+        "positive pay",
+        "cheque bounce",
+        "cheque clearing"
+      ],
+      "answer": "A cheque is valid for 3 months from its date. For cheques of Rs 50,000 or more, banks offer Positive Pay: you share the cheque details in advance so the bank can match them before paying (some banks make it compulsory from Rs 5 lakh). A cheque bounced for insufficient funds is an offence under Section 138 of the Negotiable Instruments Act, and the payee can file a case after sending a notice.",
+      "source": "RBI circular on Positive Pay System (2020); Negotiable Instruments Act, 1881"
+    },
+    {
+      "id": "stop_payment",
+      "topic": "Cheques",
+      "audience": "both",
+      "questions": [
+        "stop payment of cheque",
+        "cancel a cheque I issued",
+        "lost cheque book",
+        "how to stop a cheque",
+        "stop a cheque I gave",
+        "cheque stop kaise kare",
+        "चेक का भुगतान रोकना है",
+        "धनादेश थांबवायचा आहे"
+      ],
+      "keywords": [
+        "stop payment",
+        "lost cheque book",
+        "cancel cheque",
+        "stop a cheque",
+        "stop cheque",
+        "stop the cheque"
+      ],
+      "answer": "Ask for a stop-payment instruction in net banking, the app or at the branch, giving the cheque number(s). It works only if the cheque hasn't already been paid. A lost cheque book should be reported the same way so the leaves are stopped. Banks may charge a small fee.",
+      "source": "General banking practice"
+    },
+    {
+      "id": "locker",
+      "topic": "Lockers",
+      "audience": "both",
+      "questions": [
+        "how to get a bank locker",
+        "locker rent",
+        "is the bank responsible if locker is robbed",
+        "लॉकर"
+      ],
+      "keywords": [
+        "locker",
+        "safe deposit"
+      ],
+      "answer": "Lockers are allotted in order of a waiting list, and you sign the locker agreement in RBI's model format. The bank can ask for a term deposit covering up to 3 years' rent. If contents are lost through fire, theft, burglary, building collapse or fraud by bank staff, the bank's liability is up to 100 times the annual rent. The bank isn't liable for natural disasters but must protect the premises. Add a nominee for the locker.",
+      "source": "RBI revised instructions on safe deposit lockers (2021, effective 2023)"
+    },
+    {
+      "id": "senior_citizen",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "benefits for senior citizens",
+        "doorstep banking for elderly",
+        "senior citizen FD rate",
+        "वरिष्ठ नागरिक"
+      ],
+      "keywords": [
+        "senior citizen",
+        "elderly",
+        "old age",
+        "doorstep banking",
+        "pensioner"
+      ],
+      "answer": "Senior citizens usually get extra interest on FDs (often around 0.5%), and can invest in the Senior Citizens' Savings Scheme through banks. Customers over 70 and persons with disabilities can ask for doorstep banking (cash pick-up and delivery, cheque pick-up, KYC documents). Banks are asked to give them a dedicated counter or priority service at branches.",
+      "source": "RBI circular on banking facilities for senior citizens and differently abled persons (2017)"
+    },
+    {
+      "id": "unauthorized_txn",
+      "topic": "Fraud",
+      "audience": "both",
+      "questions": [
+        "money debited without my knowledge",
+        "fraud transaction on my account",
+        "someone stole money from my account",
+        "मेरे खाते से पैसे कट गए",
+        "माझ्या खात्यातून फसवणूक करून पैसे काढले"
+      ],
+      "keywords": [
+        "fraud",
+        "unauthorized",
+        "unauthorised",
+        "scam",
+        "money stolen",
+        "hacked",
+        "cheated"
+      ],
+      "answer": "Act immediately: block the card/UPI in the app or helpline, report the transaction to your bank, and call the national cyber-crime helpline 1930 or file at cybercrime.gov.in. Under RBI rules, if a third party caused the fraud and you report it within 3 working days, your liability is zero; between 4 and 7 working days it is limited (Rs 5,000 to Rs 25,000 depending on the account). The bank must credit the disputed amount to your account within 10 working days of your report while it investigates.",
+      "source": "RBI circular on customer protection - limiting liability in unauthorised electronic banking transactions (2017)"
+    },
+    {
+      "id": "phishing_safety",
+      "topic": "Fraud",
+      "audience": "both",
+      "questions": [
+        "someone called asking for OTP",
+        "is this KYC SMS real",
+        "how to stay safe from bank fraud",
+        "OTP share kar diya"
+      ],
+      "keywords": [
+        "otp",
+        "phishing",
+        "fake call",
+        "fake sms",
+        "screen sharing",
+        "anydesk",
+        "safe banking"
+      ],
+      "answer": "Your bank will never ask for your OTP, PIN, CVV, password or card number by call, SMS, email or WhatsApp, and never asks you to install a screen-sharing app. Don't click 'KYC expiring' links; use only the bank's official app or website. If you shared an OTP or PIN, block your card/UPI in the app right away, call the bank, and report to 1930.",
+      "source": "RBI and bank customer awareness advisories (RBI Kehta Hai)"
+    },
+    {
+      "id": "complaint_escalation",
+      "topic": "Complaints",
+      "audience": "both",
+      "questions": [
+        "how to complain against a bank",
+        "bank not resolving my complaint",
+        "RBI ombudsman",
+        "शिकायत कैसे करें",
+        "तक्रार कशी करावी"
+      ],
+      "keywords": [
+        "complaint",
+        "grievance",
+        "ombudsman",
+        "escalate",
+        "not resolved"
+      ],
+      "answer": "First complain to the bank (branch, helpline, website or app) and keep the complaint number. If the bank doesn't reply within 30 days or you're not satisfied, file a complaint with the RBI Integrated Ombudsman for free at cms.rbi.org.in or call 14448. The ombudsman can order the bank to pay compensation.",
+      "source": "RBI Integrated Ombudsman Scheme, 2021"
+    },
+    {
+      "id": "net_banking",
+      "topic": "Digital banking",
+      "audience": "both",
+      "questions": [
+        "how to register for net banking",
+        "forgot net banking password",
+        "activate mobile banking"
+      ],
+      "keywords": [
+        "net banking",
+        "internet banking",
+        "mobile banking",
+        "login password",
+        "forgot password"
+      ],
+      "answer": "You can register for net banking on the bank's website or app using your debit card details and an OTP on your registered mobile, or with a form at the branch. Forgotten passwords are reset the same way. Always type the bank's address yourself or use the official app; never log in from a link in an SMS or email.",
+      "source": "General banking practice"
+    },
+    {
+      "id": "mobile_update",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "change registered mobile number",
+        "update my phone number in bank",
+        "mobile number link to account"
+      ],
+      "keywords": [
+        "mobile number",
+        "phone number",
+        "registered mobile",
+        "change number"
+      ],
+      "answer": "Update your registered mobile number at the branch with a request form and your ID, or through the bank's ATM, net banking or app where offered (verified with an OTP and your card). Keep it current: transaction alerts and OTPs go to this number, and alerts are how you spot fraud early.",
+      "source": "General banking practice"
+    },
+    {
+      "id": "address_change",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "change address in bank account",
+        "update address",
+        "shifted to new city account address"
+      ],
+      "keywords": [
+        "address change",
+        "update address",
+        "new address",
+        "change of address"
+      ],
+      "answer": "Submit an officially valid document with your new address (or a self-declaration of the new address, with the OVD updated later) at any branch, or through the app or net banking where the bank allows it. You don't need to move your account to a branch in the new city to use it there.",
+      "source": "RBI Master Direction on KYC, 2016"
+    },
+    {
+      "id": "dormant_account",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "my account is inactive",
+        "dormant account activate",
+        "unclaimed deposits",
+        "inoperative account"
+      ],
+      "keywords": [
+        "dormant",
+        "inoperative",
+        "inactive account",
+        "unclaimed",
+        "udgam"
+      ],
+      "answer": "An account with no customer transaction for 2 years becomes inoperative. Reactivate it at any branch (or by Video KYC where offered) by submitting fresh KYC; RBI says banks can't charge for this. Deposits untouched for 10 years move to RBI's Depositor Education and Awareness Fund, but you can still claim them from the bank at any time; search for them on RBI's UDGAM portal.",
+      "source": "RBI directions on inoperative accounts and unclaimed deposits (2024)"
+    },
+    {
+      "id": "account_frozen",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "my account is frozen",
+        "why is my account frozen",
+        "account freeze kyu hua",
+        "debit freeze on my account",
+        "मेरा खाता फ्रीज हो गया",
+        "माझे खाते गोठवले आहे"
+      ],
+      "keywords": [
+        "frozen",
+        "freeze",
+        "froze",
+        "debit freeze",
+        "lien on my account",
+        "फ्रीज",
+        "गोठवले"
+      ],
+      "answer": "An account is usually frozen for one of three reasons. 1) KYC was not updated when the bank asked: submit fresh KYC at the branch or by Video KYC and the freeze is lifted. 2) An order from a court, the police or the tax department, often after a cyber-fraud complaint traced money to the account: ask the bank which authority ordered it and the reference number, and approach that authority to get it lifted. 3) No transactions for 2 years made it inoperative: reactivate it with KYC. Ask the branch for the reason in writing; if they don't explain or fix it within 30 days, complain to the RBI Ombudsman at cms.rbi.org.in.",
+      "source": "RBI Master Direction on KYC (periodic updation); RBI directions on inoperative accounts"
+    },
+    {
+      "id": "account_closure",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "how do I close my account",
+        "close my bank account",
+        "account band karna hai",
+        "खाता बंद कैसे करें",
+        "माझे खाते बंद कसे करायचे"
+      ],
+      "keywords": [
+        "close my account",
+        "close account",
+        "account closure",
+        "closing my account",
+        "close the account",
+        "खाता बंद",
+        "खाते बंद"
+      ],
+      "answer": "Visit your home branch with the account closure form, your ID, the unused cheque leaves and your debit card; some banks also let you close the account online. Say where the balance should go: another account by transfer, or a cheque or demand draft. Before closing, move any EMIs, SIPs, subsidies or salary credits linked to it and unlink it from UPI apps. Many banks charge nothing in the first 14 days or after the first year and a small fee in between, so check the bank's schedule of charges.",
+      "source": "General banking practice; the bank's schedule of service charges"
+    },
+    {
+      "id": "govt_schemes",
+      "topic": "Government schemes",
+      "audience": "both",
+      "questions": [
+        "PMSBY PMJJBY APY",
+        "government insurance scheme through bank",
+        "Sukanya Samriddhi account",
+        "PPF account",
+        "अटल पेंशन योजना"
+      ],
+      "keywords": [
+        "pmsby",
+        "pmjjby",
+        "apy",
+        "atal pension",
+        "sukanya",
+        "ppf",
+        "jeevan jyoti",
+        "suraksha bima"
+      ],
+      "answer": "Through your savings account you can join: PMSBY (accident cover of Rs 2 lakh for Rs 20 a year, age 18-70), PMJJBY (life cover of Rs 2 lakh for Rs 436 a year, age 18-50) and Atal Pension Yojana (a monthly pension of Rs 1,000 to Rs 5,000 after 60, join between 18 and 40). Banks also open Sukanya Samriddhi accounts for a girl child under 10 and PPF accounts (15 years, up to Rs 1.5 lakh a year). Ask at the branch or enrol in the app.",
+      "source": "Government of India scheme guidelines (PMSBY, PMJJBY, APY, SSY, PPF)"
+    },
+    {
+      "id": "nri_accounts",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "NRE vs NRO account",
+        "account for NRI",
+        "FCNR deposit"
+      ],
+      "keywords": [
+        "nri",
+        "nre",
+        "nro",
+        "fcnr",
+        "non resident"
+      ],
+      "answer": "Non-resident Indians can hold: an NRE account (money earned abroad, fully repatriable, interest tax-free in India), an NRO account (income earned in India such as rent or pension, taxable, repatriation within limits) and FCNR(B) deposits (term deposits in foreign currency, no exchange-rate risk). Resident accounts must be converted to NRO when you become an NRI.",
+      "source": "FEMA (Deposit) Regulations, 2016"
+    },
+    {
+      "id": "interest_rates",
+      "topic": "Rates",
+      "audience": "both",
+      "questions": [
+        "what is the FD interest rate today",
+        "current home loan interest rate",
+        "savings account interest rate",
+        "byaj dar kya hai"
+      ],
+      "keywords": [
+        "interest rate",
+        "rate of interest",
+        "current rate",
+        "byaj"
+      ],
+      "answer": "Rates change often and differ by bank, amount and tenure, so check your bank's website or branch for today's rate. Floating loan rates are linked to an external benchmark such as the RBI repo rate. If you tell me a rate, I can calculate an EMI, FD maturity or RD maturity for you.",
+      "source": "RBI circular on external benchmark based lending (2019)"
+    },
+    {
+      "id": "statement",
+      "topic": "Accounts",
+      "audience": "both",
+      "questions": [
+        "how to get my bank statement",
+        "passbook update",
+        "account statement for 6 months"
+      ],
+      "keywords": [
+        "statement",
+        "passbook",
+        "account statement",
+        "transaction history"
+      ],
+      "answer": "Download your account statement from net banking or the app (usually as a PDF for any date range), get it by email, print it at the branch, or update your passbook at the branch or a passbook-printing kiosk.",
+      "source": "General banking practice"
+    },
+    {
+      "id": "branch_hours",
+      "topic": "Branches",
+      "audience": "both",
+      "questions": [
+        "bank timings",
+        "is the bank open on Saturday",
+        "bank holidays",
+        "branch working hours",
+        "शाखा कब खुलती है"
+      ],
+      "keywords": [
+        "bank timing",
+        "working hours",
+        "bank holiday",
+        "open on saturday",
+        "branch hours",
+        "closed"
+      ],
+      "answer": "Branch hours vary by bank and branch; most open around 10 am on weekdays. Banks are closed on the second and fourth Saturdays and on Sundays, plus holidays declared by RBI for each state under the Negotiable Instruments Act. Digital banking, UPI, NEFT and RTGS keep working on holidays.",
+      "source": "RBI holiday list under the Negotiable Instruments Act; IBA working-day agreement"
+    },
+    {
+      "id": "aurus_overview",
+      "topic": "Using Aurus",
+      "audience": "staff",
+      "questions": [
+        "what can Aurus do",
+        "how do I use this dashboard",
+        "what is on the overview page",
+        "help with this app"
+      ],
+      "keywords": [
+        "aurus",
+        "dashboard",
+        "this app",
+        "overview page",
+        "how to use"
+      ],
+      "answer": "Aurus shows which customers are likely to leave and why, and helps you act. Overview: headline numbers and the customers to call first. Customer Retention: every customer ranked by churn risk, with a Customer 360 view. Follow-ups: the outreach queue. Customer Segments, Growth Forecast, Product Adoption, Market Indicators: analytics. Complaints, Policy Help (RBI questions), Language Support (Hindi/Marathi voice help at the counter), WhatsApp Bot, and Audit Trail.",
+      "source": "Aurus"
+    },
+    {
+      "id": "aurus_risk_score",
+      "topic": "Using Aurus",
+      "audience": "staff",
+      "questions": [
+        "how is the churn risk score calculated",
+        "what does critical risk mean",
+        "how accurate is the model",
+        "why is this customer high risk"
+      ],
+      "keywords": [
+        "risk score",
+        "churn score",
+        "critical risk",
+        "model accuracy",
+        "random forest",
+        "auc"
+      ],
+      "answer": "Each customer's churn risk (0-100) comes from a Random Forest model trained on the bank-churn dataset and tested on held-out customers (ROC-AUC about 0.86). Levels: critical is 70 or more, high 50-69, medium 30-49, low below 30. Open a customer's Customer 360 page to see the reasons: Aurus changes one factor at a time (activity, products, balance, complaints) and shows how much the risk would move.",
+      "source": "Aurus model card (Customer Retention > Retention Analytics)"
+    },
+    {
+      "id": "aurus_campaign",
+      "topic": "Using Aurus",
+      "audience": "staff",
+      "questions": [
+        "how do I run a campaign",
+        "send emails to critical customers",
+        "email sequence for at-risk customers"
+      ],
+      "keywords": [
+        "campaign",
+        "email sequence",
+        "run campaign",
+        "send email"
+      ],
+      "answer": "Click Run campaign on any customer group (the Overview, Risk distribution, Customer Segments or a branch). Aurus shows how many customers are in the group and a sample, then hands the list to the Email Sequencing module, where you pick the email steps and start the sequence.",
+      "source": "Aurus"
+    },
+    {
+      "id": "aurus_retention_playbook",
+      "topic": "Retention",
+      "audience": "staff",
+      "questions": [
+        "how do I retain a customer who wants to leave",
+        "what to do with critical risk customers",
+        "retention tips",
+        "customer wants to close account"
+      ],
+      "keywords": [
+        "retain",
+        "retention",
+        "close my account",
+        "leaving",
+        "churn"
+      ],
+      "answer": "Call critical-risk customers first, within a day. Fix any open complaint before offering anything. Inactive customers respond to a reason to use the account (UPI, auto-pay, a sweep FD); customers with one product are the most likely to leave, so offer a second relevant product. Log the outcome in Follow-ups: Aurus uses retained/churned outcomes to retrain its model.",
+      "source": "Aurus retention playbook"
+    },
+    {
+      "id": "aurus_language_support",
+      "topic": "Using Aurus",
+      "audience": "staff",
+      "questions": [
+        "how do I talk to a customer in Hindi",
+        "translate for a Marathi customer",
+        "language support page"
+      ],
+      "keywords": [
+        "language support",
+        "translate",
+        "hindi customer",
+        "marathi customer",
+        "voice"
+      ],
+      "answer": "Open Language Support, choose the customer's language and yours, and tap the mic for each speaker. Aurus transcribes, translates both ways, reads replies aloud, and suggests an answer from the branch procedure. KYC, account opening, loans, lost cards and fraud are answered in English, Hindi and Marathi even without internet AI.",
+      "source": "Aurus"
+    }
+  ]
+}

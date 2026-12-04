@@ -1,0 +1,22 @@
+{
+  "name": "aurus-whatsapp-bridge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Moves WhatsApp messages between a linked WhatsApp account and the Aurus backend. All understanding happens in the backend.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "pair": "node src/index.js --pair",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0",
+    "dotenv": "16.4.7",
+    "pino": "9.6.0",
+    "qrcode-terminal": "0.12.0"
+  }
+}

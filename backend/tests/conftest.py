@@ -30,6 +30,7 @@ def no_cloud_keys(monkeypatch):
     for mod in (config, llm):
         monkeypatch.setattr(mod, "GROQ_API_KEY", "")
         monkeypatch.setattr(mod, "GEMINI_API_KEY", "")
+        monkeypatch.setattr(mod, "OLLAMA_ENABLED", False)  # a local Ollama must not change offline answers
     monkeypatch.setattr(config, "STT_LOCAL_ENABLED", True)
 
 

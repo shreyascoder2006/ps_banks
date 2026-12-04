@@ -10,7 +10,7 @@ import asyncio
 import json
 import threading
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 _subscribers: set[asyncio.Queue] = set()
@@ -31,7 +31,7 @@ def publish(event_type: str, title: str, *, severity: Optional[str] = None, ref:
         "severity": severity,
         "ref": ref or {},
         "data": data or {},
-        "at": datetime.utcnow().isoformat() + "Z",
+        "at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z",
     }
     with _lock:
         _recent.append(event)

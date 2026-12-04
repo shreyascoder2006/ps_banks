@@ -13,6 +13,7 @@ from .routers import (
     assistant_routes,
     blockchain_routes,
     campaign_routes,
+    chat_routes,
     complaints_routes,
     customers,
     forecast_routes,
@@ -20,6 +21,7 @@ from .routers import (
     segments,
     sentiment_routes,
     trends_routes,
+    whatsapp_routes,
 )
 from .services.churn import get_model_bundle, score_all_customers
 from .services.complaints import seed_complaints_if_empty
@@ -86,6 +88,8 @@ app.include_router(realtime_routes.router)
 app.include_router(assistant_routes.router)
 app.include_router(blockchain_routes.router)
 app.include_router(campaign_routes.router)
+app.include_router(chat_routes.router)
+app.include_router(whatsapp_routes.router)
 
 
 @app.get("/")

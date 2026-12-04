@@ -1,5 +1,6 @@
-"""Single LLM gateway. Uses Groq if GROQ_API_KEY is set, otherwise Gemini
-if GEMINI_API_KEY is set, otherwise returns None so callers fall back to
+"""Single LLM gateway. Tries the providers in LLM_ORDER (default: Groq if
+GROQ_API_KEY is set, then Gemini if GEMINI_API_KEY is set; the chatbot passes
+CHATBOT_LLM_ORDER, which puts the local Ollama model first), otherwise returns None so callers fall back to
 their honest rule-based paths. Every caller tags responses with the
 `provider` returned here, so the UI always shows which model produced text.
 """
@@ -10,7 +11,10 @@ from typing import Optional
 
 import requests
 
-from ..config import GEMINI_API_KEY, GROQ_API_KEY
+from ..config import (
+    CHATBOT_LLM_ORDER, GEMINI_API_KEY, GROQ_API_KEY, LLM_ORDER, OLLAMA_BASE_MODEL, OLLAMA_ENABLED,
+    OLLAMA_KEEP_ALIVE, OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS, OLLAMA_URL,
+)
 
 log = logging.getLogger("llm")
 
@@ -19,12 +23,84 @@ _gemini_model: Optional[str] = None
 _thinking_supported: Optional[bool] = None
 
 
-def provider() -> Optional[str]:
-    if GROQ_API_KEY:
-        return "groq"
-    if GEMINI_API_KEY:
-        return "gemini"
+# --- Ollama (local) -----------------------------------------------------------
+# Reachability is checked with a short timeout and remembered briefly, so a
+# machine without Ollama never waits on it more than once every few seconds.
+_ollama_state = {"checked": 0.0, "models": [], "error": None}
+_OLLAMA_RECHECK_SECONDS = 15.0
+
+
+def ollama_status(force: bool = False) -> dict:
+    """{"enabled", "reachable", "url", "model", "models", "error"} - model is the one calls will use."""
+    if not OLLAMA_ENABLED:
+        return {"enabled": False, "reachable": False, "url": OLLAMA_URL, "model": None, "models": [], "error": "disabled"}
+    now = time.monotonic()
+    if force or now - _ollama_state["checked"] > _OLLAMA_RECHECK_SECONDS:
+        try:
+            resp = requests.get(f"{OLLAMA_URL}/api/tags", timeout=1.5)
+            resp.raise_for_status()
+            _ollama_state["models"] = [m.get("name", "") for m in resp.json().get("models", []) if m.get("name")]
+            _ollama_state["error"] = None
+        except Exception as exc:  # not installed, not running, or another service on that port
+            _ollama_state["models"] = []
+            _ollama_state["error"] = f"{type(exc).__name__}: {exc}"[:200]
+        _ollama_state["checked"] = now
+    models = _ollama_state["models"]
+    return {
+        "enabled": True,
+        "reachable": _ollama_state["error"] is None,
+        "url": OLLAMA_URL,
+        "model": _pick_ollama_model(models),
+        "models": models,
+        "error": _ollama_state["error"],
+    }
+
+
+def _pick_ollama_model(models: list) -> Optional[str]:
+    def find(name):
+        wanted = name if ":" in name else f"{name}:latest"
+        return next((m for m in models if m == name or m == wanted), None)
+    return find(OLLAMA_MODEL) or find(OLLAMA_BASE_MODEL) or (models[0] if models else None)
+
+
+def _available(name: str) -> bool:
+    if name == "groq":
+        return bool(GROQ_API_KEY)
+    if name == "gemini":
+        return bool(GEMINI_API_KEY)
+    if name == "ollama":
+        return OLLAMA_ENABLED and ollama_status()["model"] is not None
+    return False
+
+
+def provider(order: Optional[list] = None) -> Optional[str]:
+    for name in order or LLM_ORDER:
+        if _available(name):
+            return name
     return None
+
+
+def chatbot_provider() -> Optional[str]:
+    return provider(CHATBOT_LLM_ORDER)
+
+
+def _ollama(system: str, turns: list, max_tokens: int, temperature: float, json_mode: bool) -> Optional[str]:
+    model = ollama_status()["model"]
+    if not model:
+        raise RuntimeError("no Ollama model installed")
+    messages = ([{"role": "system", "content": system}] if system else []) + turns
+    body = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+        "keep_alive": OLLAMA_KEEP_ALIVE,  # one model stays warm; reloading it costs seconds on a laptop
+        "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": 4096},
+    }
+    if json_mode:
+        body["format"] = "json"
+    resp = requests.post(f"{OLLAMA_URL}/api/chat", json=body, timeout=OLLAMA_TIMEOUT_SECONDS)
+    resp.raise_for_status()
+    return (resp.json().get("message") or {}).get("content", "").strip()
 
 
 def _groq(system: str, turns: list, max_tokens: int, temperature: float, json_mode: bool) -> Optional[str]:
@@ -100,18 +176,24 @@ def _gemini(system: str, turns: list, max_tokens: int, temperature: float, json_
     raise RuntimeError(last_err or "gemini failed")
 
 
+_CALLS = {"groq": _groq, "gemini": _gemini, "ollama": _ollama}
+
+
 def complete(system: str, user: str, *, max_tokens: int = 500, temperature: float = 0.2,
-             history: Optional[list] = None, json_mode: bool = False) -> tuple[Optional[str], str]:
-    """Returns (text, provider_tag). provider_tag is 'groq' | 'gemini' |
-    'fallback-no-llm-key' | 'fallback-llm-error'."""
+             history: Optional[list] = None, json_mode: bool = False,
+             order: Optional[list] = None) -> tuple[Optional[str], str]:
+    """Returns (text, provider_tag). provider_tag is 'groq' | 'gemini' | 'ollama' |
+    'fallback-no-llm-key' | 'fallback-llm-error'. When a provider fails, the next
+    available one in the order is tried before giving up."""
     turns = [*(history or []), {"role": "user", "content": user}]
-    p = provider()
-    if p is None:
+    names = [n for n in (order or LLM_ORDER) if n in _CALLS and _available(n)]
+    if not names:
         return None, "fallback-no-llm-key"
-    try:
-        fn = _groq if p == "groq" else _gemini
-        text = fn(system, turns, max_tokens, temperature, json_mode)
-        return (text, p) if text else (None, "fallback-llm-error")
-    except Exception as exc:
-        log.warning("LLM call failed (%s): %s", p, exc)
-        return None, "fallback-llm-error"
+    for name in names:
+        try:
+            text = _CALLS[name](system, turns, max_tokens, temperature, json_mode)
+            if text:
+                return text, name
+        except Exception as exc:
+            log.warning("LLM call failed (%s): %s", name, exc)
+    return None, "fallback-llm-error"

@@ -1,0 +1,6 @@
+node_modules/
+.env
+# The linked-device session: anyone with these files can read and send as your WhatsApp.
+auth_session/
+auth_session.*
+logs/
