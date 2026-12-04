@@ -59,8 +59,11 @@ _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 # Only personalisation-relevant fields are sent. Churn score/level, balance and
 # the internal recommended action are deliberately NOT exported: they would
 # show up as merge tags in the email editor and have no business in an email.
+# The bank dataset has surnames only. The surname also fills first_name, because the sequence
+# editor's templates greet with {{first_name}} ("Hello Walton,"), which would otherwise be blank.
 FIELDS = [
     ("Email", "email", True),
+    ("First Name", "first_name", True),
     ("Last Name", "last_name", True),
     ("Customer ID", "customer_id", False),
     ("Account No", "account_no", False),
@@ -232,6 +235,7 @@ def build_rows(df: pd.DataFrame, label: str) -> List[Dict[str, str]]:
         cid = int(r.CustomerId)
         values = {
             "email": book.get(cid) or placeholder_email(cid),
+            "first_name": r.Surname,
             "last_name": r.Surname,
             "customer_id": cid,
             "account_no": r.account_no,
